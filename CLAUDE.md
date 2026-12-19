@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 19. – Auditok kész, „Én felelek” a kerteknél, modern kinézet)
+(Utoljára frissítve: 2026. 12. 19. – Auditok, „Én felelek”, modern kinézet, évenkénti tárolás)
 
 ---
 
@@ -23,7 +23,12 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 - **Egyetlen fájl:** `index.html` (HTML + CSS + JS, külső könyvtár nélkül, csak Firebase CDN + Google Fonts)
 - **Firebase projekt:** `kertesz-app` (config az index.html-ben, nyilvános adat)
 - **Belépés:** Firebase Auth, e-mail + jelszó (János saját felhasználója). Bejelentkezve marad.
-- **Adat:** egyetlen Firestore dokumentum: **`v2/adatok`** → `{ adat: {...}, mentve: ISO }`
+- **Adat (tárolás 2. verzió, évenkénti bontás – a Firestore 1 MB/dokumentum korlát miatt):**
+  - **`v2/adatok`** → `{ adat: {alapadatok…, evek:['2026','2027'], tarolas:2}, mentve }` – dolgozók, kertek, autók, notesz, sablonok, beállítások
+  - **`v2/ev_<év>`** → `{ adat: {auditok, feladatok, igenyek, munkanaplo, penzugyek}, mentve }` – évbe sorolás: auditok/munkanapló/pénzügyek `datum`, feladatok/igények `letrehozva` szerint (ha nincs: idei év)
+  - A memóriában (`adat`) minden egyben van, a modulok kódja ezt nem érzékeli. `szetbont()` bontja szét mentéskor; csak a változott dokumentumot írja (előbb az éveket, utoljára az alapot). Betöltéskor az alap `evek` listája alapján minden év betöltődik és összefésülődik (id szerint duplamentesen). Régi, egy dokumentumos formát betöltéskor automatikusan átalakít.
+  - Irányítóközpont: 📦 Adatméret kijelző (a legnagyobb dokumentum %-a, ~1 MB-hoz); 70% felett 🟠 figyelmeztetés
+  - Az éjszakai mentésnél / bármilyen külső olvasásnál az összes `v2/ev_*` dokumentumot is olvasni kell!
 - **Firestore szabályok (élesben):**
   ```
   match /app/adatok { allow read, write: if true; }                 ← RÉGI app, még nyitott!

@@ -644,19 +644,82 @@
 
   // ════════════════════════════════════════════
   //  MENTÉS / BETÖLTÉS
+  //  Tárolás (2. verzió), hogy egyik dokumentum se érje el a Firestore 1 MB-os korlátját:
+  //   • v2/adatok   = alapadatok (dolgozók, kertek, autók, notesz, sablonok, beállítások) + az évek listája
+  //   • v2/ev_2027  = az adott év gyűlő adatai: auditok, feladatok, igények, munkanapló, pénzügyek
+  //  A memóriában (adat) minden egyben van, a mentés bontja szét évekre, és csak a változott dokumentumot írja.
   // ════════════════════════════════════════════
   const allapot = (szoveg) => { document.getElementById('mentes-allapot').textContent = szoveg; };
   let adatbazisHiba = null;
+
+  // Melyik lista melyik dátum mezője szerint kerül évbe (ha nincs dátum: idei év)
+  const EVES_LISTAK = { auditok: 'datum', feladatok: 'letrehozva', igenyek: 'letrehozva', munkanaplo: 'datum', penzugyek: 'datum' };
+  const DOK_KORLAT = 1000000;   // ~1 MB (a Firestore korlátja 1 048 576 bájt, ráhagyással)
+  const evDoc = (ev) => doc(db, 'v2', 'ev_' + ev);
+  let mentettJson = {};         // dokumentumonként az utoljára mentett tartalom
+  let meretek = {};             // dokumentumonként a becsült méret bájtban
+  const bajt = (s) => new Blob([s]).size;
+  const elemEve = (x, mezo) => {
+    const d = String(x[mezo] || x.datum || x.hatarido || '');
+    return /^\d{4}/.test(d) ? d.slice(0, 4) : String(new Date().getFullYear());
+  };
+
+  // A memóriabeli adatot dokumentumokra bontja: { 'adatok': {...}, 'ev_2027': {...}, ... } (JSON szövegként)
+  function szetbont() {
+    const alap = { ...adat };
+    const evek = {};
+    Object.entries(EVES_LISTAK).forEach(([lista, mezo]) => {
+      delete alap[lista];
+      (adat[lista] || []).forEach(x => {
+        const ev = elemEve(x, mezo);
+        evek[ev] = evek[ev] || {};
+        (evek[ev][lista] = evek[ev][lista] || []).push(x);
+      });
+    });
+    // a kiürült év is megmarad a listában, hogy üresként mentődjön
+    alap.evek = [...new Set([...(adat.evek || []), ...Object.keys(evek)])].sort();
+    adat.evek = alap.evek;
+    alap.tarolas = 2;
+    const dok = { adatok: JSON.stringify(alap) };
+    alap.evek.forEach(ev => {
+      const t = {};
+      Object.keys(EVES_LISTAK).forEach(l => { t[l] = evek[ev]?.[l] || []; });
+      dok['ev_' + ev] = JSON.stringify(t);
+    });
+    return dok;
+  }
+  function meretFrissit(dok = szetbont()) {
+    meretek = {};
+    Object.entries(dok).forEach(([k, j]) => { meretek[k] = bajt(j); });
+  }
+  // A legnagyobb dokumentum telítettsége %-ban
+  const adatMeretSzazalek = () => Math.max(0, ...Object.values(meretek)) / DOK_KORLAT * 100;
 
   async function adatBetolt() {
     allapot('⏳ Betöltés…');
     try {
       const snap = await getDoc(ADAT_DOC);
-      if (snap.exists() && snap.data().adat) {
-        adat = { ...uresAdat(), ...snap.data().adat };
-      }
+      const alap = snap.exists() && snap.data().adat ? snap.data().adat : {};
+      const uj = { ...uresAdat(), ...alap };
+      // Ha még a régi (egy dokumentumos) formában van, a listák benne vannak az alapban – a következő mentés szétbontja
+      const regiForma = Object.keys(EVES_LISTAK).some(l => Array.isArray(alap[l]) && alap[l].length);
+      const evek = alap.evek || [];
+      const evSnapok = await Promise.all(evek.map(ev => getDoc(evDoc(ev))));
+      evSnapok.forEach(s => {
+        const d = s.exists() ? (s.data().adat || {}) : {};
+        Object.keys(EVES_LISTAK).forEach(l => {
+          const mar = new Set((uj[l] || []).map(x => x.id));   // dupla ne legyen (félbeszakadt átállás esetén)
+          uj[l] = [...(uj[l] || []), ...(d[l] || []).filter(x => !mar.has(x.id))];
+        });
+      });
+      adat = uj;
       adatBetoltve = true;
       adatbazisHiba = null;
+      const dok = szetbont();
+      meretFrissit(dok);
+      // Ami most a felhőben van, az számít mentettnek; régi formánál mindent újraírunk
+      mentettJson = regiForma ? {} : { ...dok };
+      if (regiForma) window.ment();
       // Egyszeri beállítás: a régi app notesz-kategóriái (jegyzetek nélkül)
       if (!adat.notesz_alap_kesz) {
         if (!adat.notesz_jegyzetek.length && adat.notesz_kategoriak.join() === 'Általános') {
@@ -673,20 +736,36 @@
     }
   }
 
+  async function mentesMost() {
+    const dok = szetbont();
+    meretFrissit(dok);
+    const tul = Object.entries(meretek).find(([, m]) => m > DOK_KORLAT);
+    if (tul) throw new Error(`A(z) ${tul[0]} dokumentum túl nagy (${Math.round(tul[1] / 1024)} KB)`);
+    const most = new Date().toISOString();
+    // Előbb az évek, utoljára az alap (benne az évek listája) – így félbeszakadásnál sem vész el semmi
+    const sorrend = Object.keys(dok).filter(k => k !== 'adatok').concat('adatok');
+    for (const k of sorrend) {
+      if (mentettJson[k] === dok[k]) continue;
+      await setDoc(k === 'adatok' ? ADAT_DOC : doc(db, 'v2', k), { adat: JSON.parse(dok[k]), mentve: most });
+      mentettJson[k] = dok[k];
+    }
+  }
+
   let mentesIdozito = null;
+  let mentesLanc = Promise.resolve();
   // Bármelyik modul ezt hívja, ha változott valami. 1 mp-et vár, hogy ne mentsen minden gombnyomásra.
   window.ment = function () {
     if (!adatBetoltve) return;
     allapot('⏳ Mentés…');
     clearTimeout(mentesIdozito);
-    mentesIdozito = setTimeout(async () => {
-      try {
-        await setDoc(ADAT_DOC, { adat, mentve: new Date().toISOString() });
+    mentesIdozito = setTimeout(() => {
+      mentesLanc = mentesLanc.then(mentesMost).then(() => {
         allapot('✅ Mentve ' + new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }));
-      } catch (e) {
+      }).catch(e => {
         console.error('Mentési hiba:', e);
         allapot('⚠️ Mentés sikertelen');
-      }
+        ertesit('⚠️ Mentés sikertelen: ' + (e.code || e.message), true);
+      });
     }, 1000);
   };
 
@@ -814,6 +893,8 @@
     });
     // 📋 Auditok
     lista.push(...auditFigyelmeztetesek());
+    // 📦 Adatméret (évenkénti dokumentumoknál ez gyakorlatilag soha nem telik meg)
+    if (adatMeretSzazalek() > 70) lista.push({ szint: 2, ikon: '📦', cim: 'Sok adat egy dokumentumban', szoveg: `A legnagyobb adatdoboz ${Math.round(adatMeretSzazalek())}%-on áll – szólj Claude-nak`, oldal: 'iranyito', id: '' });
     return lista.sort((a, b) => a.szint - b.szint || a.cim.localeCompare(b.cim, 'hu'));
   }
 
@@ -911,6 +992,9 @@
 
       <div class="kartya">
         <div class="allapot-sor">👷 ${db_('dolgozok')} dolgozó · 🌳 ${db_('kertek')} kert${adat.kertek.some(k => !sajatKert(k)) ? ` (ebből ${adat.kertek.filter(sajatKert).length} a tiéd)` : ''} · 💧 ${adat.kertek.reduce((s, k) => s + (k.vezerlok || []).length, 0)} vezérlő · 🚗 ${db_('autok')} autó</div>
+        ${adatBetoltve ? (() => { const sz = adatMeretSzazalek(); return `<div class="allapot-sor" style="flex-wrap:wrap">📦 Adatméret: <b style="color:${sz > 70 ? 'var(--narancs)' : 'var(--zold)'}">${sz < 1 ? '<1' : Math.round(sz)}%</b>
+          <div class="haladas" style="flex:1;min-width:120px;margin:0"><div style="width:${Math.max(1, Math.min(100, sz))}%;${sz > 70 ? 'background:var(--narancs)' : ''}"></div></div>
+          <span class="elem-info" style="margin:0">${Object.entries(meretek).sort().map(([k, m]) => `${k === 'adatok' ? 'alap' : k.replace('ev_', '')}: ${Math.max(1, Math.round(m / 1024))} KB`).join(' · ')}</span></div>`; })() : ''}
         <div class="allapot-sor elem-info" style="margin:0">👤 ${esc(auth.currentUser?.email || '–')} · ${adatBetoltve ? '✅ Adatbázis rendben' : '⚠️ Nincs adatbázis'}</div>
       </div>
 
@@ -2764,6 +2848,7 @@
     } else {
       adat = uresAdat();
       adatBetoltve = false;
+      mentettJson = {}; meretek = {};
       document.getElementById('app').classList.add('rejtett');
       document.getElementById('belepes').classList.remove('rejtett');
       document.getElementById('belepes-jelszo').value = '';
