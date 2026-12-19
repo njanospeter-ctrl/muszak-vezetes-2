@@ -302,6 +302,26 @@
     .elem-gombok { justify-content: flex-start; }
   }
 
+  /* ── IRÁNYÍTÓKÖZPONT (3. blokk) ── */
+  .hero-chipek { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; position: relative; }
+  .hero-chip { background: rgba(255,255,255,0.18); padding: 5px 12px; border-radius: 20px; font-size: 13px; font-weight: 600; }
+  .figy-csoport { font-size: 11px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: var(--szoveg-halvany); margin: 14px 0 6px; }
+  .figy-csoport:first-of-type { margin-top: 0; }
+  .figy { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; margin-bottom: 6px; cursor: pointer; border-left: 4px solid; transition: transform 0.15s; }
+  .figy:hover { transform: translateX(3px); }
+  .figy-piros { background: var(--piros-halvany); border-color: var(--piros); }
+  .figy-narancs { background: var(--narancs-halvany); border-color: var(--narancs); }
+  .figy-sarga { background: #fff8e1; border-color: #f9a825; }
+  .figy-ikon { font-size: 20px; }
+  .figy-cim { font-weight: 600; font-size: 14px; }
+  .figy-szoveg { font-size: 13px; color: var(--szoveg-halvany); }
+  .figy-nyil { font-size: 22px; color: var(--szoveg-halvany); }
+  .nav-jelveny { margin-left: auto; background: var(--piros); color: white; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; }
+  .nav-jelveny.halvany { background: var(--narancs); }
+  .nav-elem { position: relative; }
+  .kiemelt { animation: kiemel 2s ease; }
+  @keyframes kiemel { 0%, 60% { box-shadow: 0 0 0 3px var(--zold-accent), var(--arnyek); } 100% { box-shadow: var(--arnyek); } }
+
   /* ── TABLET / TELEFON ── */
   @media (max-width: 900px) {
     .nav-oldal { width: 80px; }
@@ -309,6 +329,7 @@
     .nav-szoveg { font-size: 10px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; }
     .nav-szekcio-cim { display: none; }
     .nav-ikon { font-size: 20px; }
+    .nav-jelveny { position: absolute; top: 4px; right: 10px; margin: 0; }
     .tartalom { margin-left: 80px; }
   }
   @media (max-width: 600px) {
@@ -492,6 +513,7 @@
         ? `<div class="nav-szekcio-cim">${m.szekcio}</div>`
         : `<div class="nav-elem ${m.id === aktivOldal ? 'aktiv' : ''}" onclick="oldalValt('${m.id}')">
              <span class="nav-ikon">${m.ikon}</span><span class="nav-szoveg">${m.nev}</span>
+             ${m.id === 'iranyito' && adatBetoltve ? (() => { const f = figyelmeztetesek(); const s = f.filter(x => x.szint === 1).length; return f.length ? `<span class="nav-jelveny ${s ? '' : 'halvany'}">${s || f.length}</span>` : ''; })() : ''}
            </div>`
     ).join('');
   }
@@ -505,6 +527,7 @@
   };
 
   function oldalRajzol() {
+    navRajzol();
     const elem = document.getElementById('tartalom');
     const menu = MENU.find(m => m.id === aktivOldal) || MENU[1];
     if (window.OLDALAK[menu.id]) {
@@ -519,20 +542,98 @@
     }
   }
 
-  // ── Irányítóközpont (egyelőre csak állapot) ──
+  // ════════════════════════════════════════════
+  //  🏠 IRÁNYÍTÓKÖZPONT – figyelmeztetések (3. blokk)
+  // ════════════════════════════════════════════
+  // Szint: 1 = 🔴 sürgős, 2 = 🟠 hamarosan, 3 = 🟡 figyelj rá
+  function figyelmeztetesek() {
+    const lista = [];
+    // 🚗 Autók
+    adat.autok.forEach(a => {
+      autoFigyelmeztetesek(a).forEach(([szin, szoveg]) => lista.push({
+        szint: szin === 'piros' ? 1 : 2, ikon: '🚗', cim: a.nev + (a.rendszam ? ` (${a.rendszam})` : ''),
+        szoveg: szoveg.replace(/^\S+\s/, ''), oldal: 'autok', id: a.id
+      }));
+    });
+    // 💧 Hibás zónák, kertenként összevonva
+    adat.kertek.forEach(k => {
+      const hibas = hibasZonak(k);
+      if (hibas.length) lista.push({
+        szint: 1, ikon: '💧', cim: k.nev,
+        szoveg: `${hibas.length} hibás zóna: ` + hibas.map(z => `${z.szam ?? '?'}. ${z.nev || ''}`.trim()).join(', '),
+        oldal: 'ontozes', id: k.id
+      });
+    });
+    // 👕 Ruha 1 évnél régebben
+    adat.dolgozok.forEach(d => {
+      if (d.ruha_datum && napokKozott(d.ruha_datum) > 365) lista.push({
+        szint: 3, ikon: '👕', cim: d.nev,
+        szoveg: `Utolsó ruhakiosztás: ${datumFmt(d.ruha_datum)} (${Math.floor(napokKozott(d.ruha_datum) / 30)} hónapja)`,
+        oldal: 'dolgozok', id: d.id
+      });
+    });
+    return lista.sort((a, b) => a.szint - b.szint || a.cim.localeCompare(b.cim, 'hu'));
+  }
+
+  // Átugrik a modulba, és kiemeli a kártyát
+  window.ugrik = (oldal, id) => {
+    keresesek[oldal] = '';
+    oldalValt(oldal);
+    setTimeout(() => {
+      const el = document.getElementById('elem-' + id);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('kiemelt');
+      setTimeout(() => el.classList.remove('kiemelt'), 2000);
+    }, 50);
+  };
+
+  const SZINTEK = {
+    1: { nev: 'Sürgős', jel: '🔴', osztaly: 'piros' },
+    2: { nev: 'Hamarosan', jel: '🟠', osztaly: 'narancs' },
+    3: { nev: 'Figyelj rá', jel: '🟡', osztaly: 'sarga' }
+  };
+
   window.OLDALAK.iranyito = (elem) => {
     const ma = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
     const db_ = (t) => (adat[t] || []).length;
+    const f = adatBetoltve ? figyelmeztetesek() : [];
+    const szamol = (sz) => f.filter(x => x.szint === sz).length;
+
     elem.innerHTML = `
       <div class="hero">
         <div class="hero-cim">Szia János! 👋</div>
         <div class="hero-alcim">${ma}</div>
+        ${adatBetoltve ? `<div class="hero-chipek">
+          ${f.length === 0 ? '<span class="hero-chip">✅ Minden rendben</span>' : [1, 2, 3].filter(szamol).map(sz => `<span class="hero-chip">${SZINTEK[sz].jel} ${szamol(sz)} ${SZINTEK[sz].nev.toLowerCase()}</span>`).join('')}
+        </div>` : ''}
       </div>
+
+      ${!adatBetoltve ? `<div class="kartya">⚠️ Az adatbázis nem érhető el${adatbazisHiba ? ` <small>(${esc(adatbazisHiba)})</small>` : ''}. Ellenőrizd az internetet, és frissítsd az oldalt.</div>` : ''}
+
+      ${adatBetoltve ? `
       <div class="kartya">
-        <div class="allapot-sor">${auth.currentUser ? '✅' : '❌'} Bejelentkezve: <b>${auth.currentUser?.email || '–'}</b></div>
-        <div class="allapot-sor">${adatBetoltve ? '✅ Adatbázis rendben' : '⚠️ Az adatbázis még nem érhető el' + (adatbazisHiba ? ` <small>(${adatbazisHiba})</small>` : '')}</div>
+        <div class="elem-nev" style="margin-bottom:10px">⚠️ Figyelmeztetések</div>
+        ${f.length === 0 ? '<div class="ures" style="padding:20px"><div class="ures-ikon">✅</div>Nincs teendő, minden rendben!</div>' : ''}
+        ${[1, 2, 3].filter(szamol).map(sz => `
+          <div class="figy-csoport">${SZINTEK[sz].jel} ${SZINTEK[sz].nev}</div>
+          ${f.filter(x => x.szint === sz).map(x => `
+            <div class="figy figy-${SZINTEK[sz].osztaly}" onclick="ugrik('${x.oldal}','${x.id}')">
+              <span class="figy-ikon">${x.ikon}</span>
+              <div style="flex:1;min-width:0">
+                <div class="figy-cim">${esc(x.cim)}</div>
+                <div class="figy-szoveg">${esc(x.szoveg)}</div>
+              </div>
+              <span class="figy-nyil">›</span>
+            </div>`).join('')}
+        `).join('')}
+      </div>` : ''}
+
+      <div class="kartya">
         <div class="allapot-sor">👷 ${db_('dolgozok')} dolgozó · 🌳 ${db_('kertek')} kert · 💧 ${adat.kertek.reduce((s, k) => s + (k.vezerlok || []).length, 0)} vezérlő · 🚗 ${db_('autok')} autó</div>
+        <div class="allapot-sor elem-info" style="margin:0">👤 ${esc(auth.currentUser?.email || '–')} · ${adatBetoltve ? '✅ Adatbázis rendben' : '⚠️ Nincs adatbázis'}</div>
       </div>
+
       ${adatBetoltve ? `
       <div class="kartya">
         <div class="elem-sor" style="justify-content:space-between;margin:0">
@@ -544,11 +645,7 @@
           </div>
           <button class="gomb ${adat.athozva ? 'gomb-masodlagos' : 'gomb-zold'} gomb-kis" onclick="regiAdatokAthozasa()">📥 Áthozás</button>
         </div>
-      </div>` : ''}
-      <div class="kartya hamarosan">
-        <div class="hamarosan-ikon">🚧</div>
-        <div>A figyelmeztetések és a napi áttekintés a következő blokkokban jönnek.</div>
-      </div>`;
+      </div>` : ''}`;
   };
 
   // ════════════════════════════════════════════
@@ -654,7 +751,7 @@
         ].filter(Boolean).join(' · ');
         const kertjei = adat.kertek.filter(k => (k.gondozok || []).includes(d.id)).map(k => esc(k.nev));
         return `
-        <div class="kartya elem-kartya">
+        <div class="kartya elem-kartya" id="elem-${d.id}">
           <div style="flex:1">
             <div class="elem-sor">
               <span class="elem-nev">${esc(d.nev)}</span>
@@ -785,7 +882,7 @@
         const hibas = hibasZonak(k).length;
         const zonaDb = (k.vezerlok || []).reduce((s, v) => s + (v.zonak || []).length, 0);
         return `
-        <div class="kartya elem-kartya" style="border-left:4px solid ${hibas ? 'var(--piros)' : 'var(--zold-accent)'}">
+        <div class="kartya elem-kartya" id="elem-${k.id}" style="border-left:4px solid ${hibas ? 'var(--piros)' : 'var(--zold-accent)'}">
           <div style="flex:1">
             <div class="elem-sor">
               <span class="elem-nev">${esc(k.nev)}</span>
@@ -867,7 +964,7 @@
       ${kertek.length > 5 ? kereso('ontozes', 'Keresés kert vagy vezérlő alapján') : ''}
       ${kertek.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">💧</div>Előbb vegyél fel egy kertet a Kertek menüben.</div>` : ''}
       ${szurt.map(k => `
-        <div class="kartya">
+        <div class="kartya" id="elem-${k.id}">
           <div class="elem-sor" style="justify-content:space-between">
             <span class="elem-nev">🌳 ${esc(k.nev)}</span>
             <button class="gomb gomb-masodlagos gomb-kis" onclick="vezerloModal('${k.id}')">＋ Vezérlő</button>
@@ -1035,7 +1132,7 @@
       ${lista.map(a => {
         const f = autoFigyelmeztetesek(a);
         return `
-        <div class="kartya elem-kartya" style="border-left:4px solid ${f.some(x => x[0] === 'piros') ? 'var(--piros)' : f.length ? 'var(--narancs)' : 'var(--zold-accent)'}">
+        <div class="kartya elem-kartya" id="elem-${a.id}" style="border-left:4px solid ${f.some(x => x[0] === 'piros') ? 'var(--piros)' : f.length ? 'var(--narancs)' : 'var(--zold-accent)'}">
           <div style="flex:1">
             <div class="elem-sor">
               <span class="elem-nev">${esc(a.nev)}</span>
