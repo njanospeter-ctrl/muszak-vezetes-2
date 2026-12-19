@@ -723,6 +723,15 @@
       // Ami most a felhőben van, az számít mentettnek; régi formánál mindent újraírunk
       mentettJson = regiForma ? {} : { ...dok };
       if (regiForma) window.ment();
+      // Takarítás: kertek gondozói között ne maradjon már nem létező dolgozó
+      const dolgozoIdk = new Set(adat.dolgozok.map(d => d.id));
+      let takaritva = false;
+      adat.kertek.forEach(k => {
+        const elotte = (k.gondozok || []).length;
+        k.gondozok = (k.gondozok || []).filter(g => dolgozoIdk.has(g));
+        if (k.gondozok.length !== elotte) takaritva = true;
+      });
+      if (takaritva) window.ment();
       // Egyszeri beállítás: a régi app notesz-kategóriái (jegyzetek nélkül)
       if (!adat.notesz_alap_kesz) {
         if (!adat.notesz_jegyzetek.length && adat.notesz_kategoriak.join() === 'Általános') {
@@ -1245,7 +1254,10 @@
   // ════════════════════════════════════════════
   const hibasZonak = (k) => (k.vezerlok || []).flatMap(v => (v.zonak || []).filter(z => z.hibas));
   // Én felelek-e a kertért (ha nincs megadva: igen). Csak a saját kertek jelennek meg az Irányítóközpontban.
-  const sajatKert = (k) => !k || k.en_felelek !== false;
+  // Közös helyek (Iroda, Telephely): mindenkié, mindig látszanak az Irányítóközpontban
+  const KOZOS_HELYEK = ['iroda', 'telephely'];
+  const kozosKert = (k) => !!k && KOZOS_HELYEK.includes(String(k.nev || '').trim().toLowerCase());
+  const sajatKert = (k) => !k || kozosKert(k) || k.en_felelek !== false;
   const sajatKertId = (id) => sajatKert(adat.kertek.find(k => k.id === id));
   // Feladat helyszíne egy nem saját kert neve-e
   const sajatHelyszin = (nev) => !nev || sajatKert(adat.kertek.find(k => k.nev === nev));
@@ -1254,6 +1266,7 @@
   window.kertFelelosValt = (id) => {
     const k = adat.kertek.find(x => x.id === id);
     if (!k) return;
+    if (kozosKert(k)) { ertesit(`🏢 ${k.nev}: közös hely, mindig látszik`); return; }
     k.en_felelek = !sajatKert(k);
     valtozott(k.en_felelek ? `👤 ${k.nev}: te felelsz érte` : `🤝 ${k.nev}: a helyettesed viszi (elrejtve az Irányítóközpontból)`);
   };
@@ -1285,7 +1298,7 @@
             <div class="elem-sor">
               <span class="elem-nev">${esc(k.nev)}</span>
               ${hibas ? `<span class="tag tag-piros">⚠️ ${hibas} hibás zóna</span>` : ''}
-              <span class="tag ${sajatKert(k) ? 'tag-zold' : 'tag-szurke'}" style="cursor:pointer" onclick="kertFelelosValt('${k.id}')" title="Koppints a váltáshoz">${sajatKert(k) ? '👤 Én felelek' : '🤝 Helyettes viszi'}</span>
+              ${kozosKert(k) ? '<span class="tag tag-zold">🏢 Mindenkié</span>' : `<span class="tag ${sajatKert(k) ? 'tag-zold' : 'tag-szurke'}" style="cursor:pointer" onclick="kertFelelosValt('${k.id}')" title="Koppints a váltáshoz">${sajatKert(k) ? '👤 Én felelek' : '🤝 Helyettes viszi'}</span>`}
             </div>
             <div class="elem-info">📍 ${esc(k.cim) || '–'}</div>
             <div class="elem-info">📞 ${esc(k.kapcsolattarto) || '–'}${k.kapcsolattarto_tel ? ` · <a href="tel:${esc(k.kapcsolattarto_tel)}" style="color:inherit">${esc(k.kapcsolattarto_tel)}</a>` : ''}</div>
@@ -1309,7 +1322,7 @@
     modalNyit(id ? 'Kert szerkesztése' : 'Új kert', `
       ${mezo('Kert neve *', input('k-nev', k.nev, 'placeholder="pl. Rózsa utcai kert"'))}
       ${mezo('Cím', input('k-cim', k.cim))}
-      <label class="jelolo"><input type="checkbox" id="k-enyem" ${sajatKert(id ? k : null) ? 'checked' : ''}> 👤 Én felelek érte <small class="elem-info" style="margin:0">(ha nincs bepipálva, nem jelenik meg az Irányítóközpontban)</small></label>
+      ${kozosKert(k) ? '<div class="elem-info">🏢 Közös hely (Iroda / Telephely) – mindenkié, mindig látszik az Irányítóközpontban.</div><input type="checkbox" id="k-enyem" checked hidden>' : `<label class="jelolo"><input type="checkbox" id="k-enyem" ${sajatKert(id ? k : null) ? 'checked' : ''}> 👤 Én felelek érte <small class="elem-info" style="margin:0">(ha nincs bepipálva, nem jelenik meg az Irányítóközpontban)</small></label>`}
       <div class="form-sor">
         ${mezo('Kapcsolattartó', input('k-kapcs', k.kapcsolattarto))}
         ${mezo('Kapcsolattartó telefonja', input('k-kapcs-tel', k.kapcsolattarto_tel, 'type="tel"'))}

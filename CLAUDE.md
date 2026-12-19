@@ -95,6 +95,8 @@ athozva (ISO), notesz_alap_kesz (bool)
 
 ## Saját kertek (en_felelek)
 - János helyettese néhány kertet visz, ezek gyakran cserélődnek → minden kert fel van víve, és pipálja, melyik az övé
+- 🏢 Iroda és Telephely = közös hely (`kozosKert()`, név alapján): mindig sajátnak számít, nem váltható, címke „Mindenkié”
+- Betöltéskor a kertek `gondozok` listájából kiszűri a már nem létező dolgozó-id-ket (és ment)
 - Az Irányítóközpontban CSAK a saját kertekhez tartozó dolgok látszanak: hibás zónák, kert-audit figyelmeztetések, igények (kert_id), feladatok (ha a helyszín egy nem saját kert neve) – segédek: `sajatKert(k)`, `sajatKertId(id)`, `sajatHelyszin(nev)`
 - A többi menüben (Kertek, Öntözés, Auditok, Feladatok, Igények) minden kert ugyanúgy kezelhető
 
