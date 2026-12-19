@@ -1006,6 +1006,16 @@
       <div class="kartya">
         <div class="elem-sor" style="justify-content:space-between;margin:0">
           <div>
+            <b>📤 Adatok letöltése</b>
+            <div class="elem-info" style="margin-top:4px">Az összes adat egy JSON-fájlban (pl. Claude-nak átnézésre). Az appban semmi nem változik.</div>
+          </div>
+          <button class="gomb gomb-zold gomb-kis" onclick="adatokLetoltese()">📤 Letöltés</button>
+        </div>
+      </div>
+
+      <div class="kartya">
+        <div class="elem-sor" style="justify-content:space-between;margin:0">
+          <div>
             <b>📥 Régi adatok áthozása</b>
             <div class="elem-info" style="margin-top:4px">${adat.athozva
               ? `Áthozva: ${new Date(adat.athozva).toLocaleString('hu-HU')}. Ha újra áthozod, felülírja az itteni dolgozókat, kerteket és autókat.`
@@ -2788,6 +2798,24 @@
   //  📥 RÉGI ADATOK ÁTHOZÁSA (app/adatok → v2/adatok)
   //  A régi adatokat csak OLVASSA, a régi appban nem változtat semmit.
   // ════════════════════════════════════════════
+  // 📤 Teljes adat letöltése JSON-fájlként (minden év összefésülve, ahogy a memóriában van)
+  window.adatokLetoltese = () => {
+    try {
+      const most = new Date();
+      const tartalom = { app: 'Műszak Vezetés 2.0', exportalva: most.toISOString(), adat };
+      const blob = new Blob([JSON.stringify(tartalom, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `muszak-adatok-${maiDatum()}-${String(most.getHours()).padStart(2, '0')}${String(most.getMinutes()).padStart(2, '0')}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      ertesit('📤 Letöltve: ' + a.download);
+    } catch (e) {
+      console.error(e); ertesit('⚠️ Nem sikerült a letöltés');
+    }
+  };
+
   window.regiAdatokAthozasa = async () => {
     if (!adatBetoltve) return ertesit('⚠️ Nincs adatbázis-kapcsolat', true);
     const vanMar = adat.dolgozok.length + adat.kertek.length + adat.autok.length > 0;
