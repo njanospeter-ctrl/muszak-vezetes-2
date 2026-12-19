@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="theme-color" content="#2d6a4f">
+<title>Műszak Vezetés</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@400;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet">
+
+<!--
+  ════════════════════════════════════════════════════════════
+  MŰSZAK VEZETÉS 2.0
+  Egyetlen fájl: HTML + CSS + JavaScript.
+  Adatbázis: Firebase Firestore (projekt: kertesz-app)
+  Az új app adatai a  v2/adatok  dokumentumban vannak,
+  így a régi app (app/adatok) érintetlen marad.
+  Belépés: Firebase e-mail + jelszó.
+  ════════════════════════════════════════════════════════════
+-->
+
+<style>
+  :root {
+    --zold: #2d6a4f;
+    --zold-vilagos: #40916c;
+    --zold-halvany: #d8f3dc;
+    --zold-accent: #52b788;
+    --barna: #5c4033;
+    --nap: #f8f4e8;
+    --nap-sotet: #ede8d8;
+    --szoveg: #1b2e22;
+    --szoveg-halvany: #5a7060;
+    --piros: #c62828;
+    --piros-halvany: #ffebee;
+    --narancs: #e65100;
+    --narancs-halvany: #fff3e0;
+    --szurke: #78909c;
+    --szurke-halvany: #eceff1;
+    --feher: #ffffff;
+    --arnyek: 0 2px 12px rgba(44,106,79,0.10);
+    --radius: 14px;
+    --radius-kis: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    font-family: 'Source Sans 3', sans-serif;
+    background: var(--nap);
+    color: var(--szoveg);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      radial-gradient(ellipse at 20% 10%, rgba(82,183,136,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 90%, rgba(92,64,51,0.06) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .rejtett { display: none !important; }
+
+  /* ── BETÖLTŐ ── */
+  .betolto {
+    position: fixed; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 12px;
+    font-size: 15px; color: var(--szoveg-halvany);
+    z-index: 300;
+  }
+  .betolto-ikon { font-size: 48px; animation: lebeg 1.6s ease-in-out infinite; }
+  @keyframes lebeg { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  /* ── BELÉPÉS ── */
+  .belepes {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    z-index: 200;
+  }
+  .belepes-kartya {
+    position: relative;
+    width: 100%; max-width: 380px;
+    background: var(--feher);
+    border-radius: var(--radius);
+    box-shadow: 0 4px 24px rgba(44,106,79,0.15);
+    padding: 32px 28px;
+  }
+  .belepes-fej { text-align: center; margin-bottom: 24px; }
+  .belepes-ikon { font-size: 44px; }
+  .belepes-cim { font-family: 'Bitter', serif; font-size: 24px; color: var(--zold); margin-top: 6px; }
+  .belepes-alcim { font-size: 13px; color: var(--szoveg-halvany); margin-top: 4px; }
+
+  .mezo { margin-bottom: 14px; }
+  .mezo label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; color: var(--szoveg-halvany); }
+  .mezo input {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1.5px solid var(--nap-sotet);
+    border-radius: var(--radius-kis);
+    font-size: 16px;
+    font-family: inherit;
+    background: var(--nap);
+    color: var(--szoveg);
+  }
+  .mezo input:focus { outline: none; border-color: var(--zold-accent); background: var(--feher); }
+
+  .gomb {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 18px;
+    border: none; border-radius: var(--radius-kis);
+    font-size: 15px; font-weight: 600; font-family: inherit;
+    cursor: pointer;
+    transition: background 0.2s, opacity 0.2s;
+  }
+  .gomb-fo { background: var(--zold); color: var(--feher); width: 100%; }
+  .gomb-fo:hover { background: var(--zold-vilagos); }
+  .gomb:disabled { opacity: 0.6; cursor: default; }
+
+  .hiba-uzenet {
+    background: var(--piros-halvany);
+    color: var(--piros);
+    border-radius: var(--radius-kis);
+    padding: 10px 12px;
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+
+  /* ── FEJLÉC ── */
+  .fejlec {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: 64px;
+    background: var(--zold);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 20px;
+    z-index: 100;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.18);
+  }
+  .fejlec-logo { display: flex; align-items: center; gap: 10px; }
+  .fejlec-ikon { font-size: 26px; line-height: 1; }
+  .fejlec-cim { font-family: 'Bitter', serif; font-size: 20px; font-weight: 700; color: var(--feher); }
+  .fejlec-alcim { font-size: 11px; color: rgba(255,255,255,0.65); letter-spacing: 1px; text-transform: uppercase; }
+  .fejlec-jobb { display: flex; align-items: center; gap: 10px; }
+
+  .mentes-allapot {
+    font-size: 12px; color: rgba(255,255,255,0.8);
+    background: rgba(255,255,255,0.12);
+    padding: 5px 10px; border-radius: 20px;
+    white-space: nowrap;
+  }
+  .fejlec-gomb {
+    background: rgba(255,255,255,0.15);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    padding: 7px 14px; border-radius: 20px;
+    font-size: 13px; font-family: inherit;
+    cursor: pointer;
+  }
+  .fejlec-gomb:hover { background: rgba(255,255,255,0.25); }
+
+  /* ── OLDALSÓ NAVIGÁCIÓ ── */
+  .nav-oldal {
+    position: fixed; top: 64px; left: 0; bottom: 0;
+    width: 220px;
+    background: var(--feher);
+    border-right: 1px solid rgba(44,106,79,0.12);
+    z-index: 90;
+    overflow-y: auto;
+    padding: 16px 0;
+    box-shadow: 2px 0 12px rgba(0,0,0,0.06);
+  }
+  .nav-szekcio-cim {
+    font-size: 10px; font-weight: 600; letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--szoveg-halvany);
+    padding: 12px 20px 6px;
+  }
+  .nav-elem {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 20px;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    font-size: 14px;
+    user-select: none;
+    transition: all 0.18s;
+  }
+  .nav-elem:hover { background: var(--zold-halvany); color: var(--zold); }
+  .nav-elem.aktiv { background: var(--zold-halvany); border-left-color: var(--zold); color: var(--zold); font-weight: 600; }
+  .nav-ikon { font-size: 18px; width: 22px; text-align: center; }
+
+  /* ── TARTALOM ── */
+  .tartalom {
+    position: relative; z-index: 1;
+    margin-left: 220px;
+    padding: 88px 28px 40px;
+    max-width: 1200px;
+  }
+  .oldal-cim { font-family: 'Bitter', serif; font-size: 26px; color: var(--zold); margin-bottom: 18px; }
+
+  .kartya {
+    background: var(--feher);
+    border-radius: var(--radius);
+    box-shadow: var(--arnyek);
+    padding: 20px 22px;
+    margin-bottom: 18px;
+  }
+
+  .hero {
+    background: linear-gradient(135deg, var(--zold) 0%, var(--zold-vilagos) 100%);
+    border-radius: var(--radius);
+    padding: 24px 28px;
+    color: white;
+    margin-bottom: 20px;
+    position: relative; overflow: hidden;
+  }
+  .hero::before {
+    content: '🌿';
+    position: absolute; right: 20px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 80px; opacity: 0.15;
+  }
+  .hero-cim { font-family: 'Bitter', serif; font-size: 24px; font-weight: 700; }
+  .hero-alcim { font-size: 14px; opacity: 0.85; margin-top: 4px; }
+
+  .allapot-sor { display: flex; align-items: center; gap: 10px; padding: 8px 0; font-size: 15px; }
+  .allapot-sor + .allapot-sor { border-top: 1px solid var(--nap-sotet); }
+
+  .hamarosan { text-align: center; padding: 40px 20px; color: var(--szoveg-halvany); }
+  .hamarosan-ikon { font-size: 48px; margin-bottom: 10px; }
+
+  /* ── TABLET / TELEFON ── */
+  @media (max-width: 900px) {
+    .nav-oldal { width: 80px; }
+    .nav-elem { flex-direction: column; justify-content: center; padding: 10px 4px; gap: 3px; }
+    .nav-szoveg { font-size: 10px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px; }
+    .nav-szekcio-cim { display: none; }
+    .nav-ikon { font-size: 20px; }
+    .tartalom { margin-left: 80px; }
+  }
+  @media (max-width: 600px) {
+    .tartalom { padding: 80px 14px 30px; }
+    .fejlec { padding: 0 12px; }
+    .fejlec-alcim { display: none; }
+    .mentes-allapot { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══ BETÖLTŐ ══ -->
+<div class="betolto" id="betolto">
+  <div class="betolto-ikon">🌿</div>
+  <div>Betöltés…</div>
+</div>
+
+<!-- ══ BELÉPÉS ══ -->
+<div class="belepes rejtett" id="belepes">
+  <form class="belepes-kartya" id="belepes-urlap" autocomplete="on">
+    <div class="belepes-fej">
+      <div class="belepes-ikon">🌿</div>
+      <div class="belepes-cim">Műszak Vezetés</div>
+      <div class="belepes-alcim">Jelentkezz be a folytatáshoz</div>
+    </div>
+    <div class="hiba-uzenet rejtett" id="belepes-hiba"></div>
+    <div class="mezo">
+      <label for="belepes-email">E-mail</label>
+      <input type="email" id="belepes-email" autocomplete="username" required>
+    </div>
+    <div class="mezo">
+      <label for="belepes-jelszo">Jelszó</label>
+      <input type="password" id="belepes-jelszo" autocomplete="current-password" required>
+    </div>
+    <button type="submit" class="gomb gomb-fo" id="belepes-gomb">Belépés</button>
+  </form>
+</div>
+
+<!-- ══ AZ APP ══ -->
+<div id="app" class="rejtett">
+  <header class="fejlec">
+    <div class="fejlec-logo">
+      <span class="fejlec-ikon">🌿</span>
+      <div>
+        <div class="fejlec-cim">Műszak Vezetés</div>
+        <div class="fejlec-alcim">Két Kertész Kft.</div>
+      </div>
+    </div>
+    <div class="fejlec-jobb">
+      <span class="mentes-allapot" id="mentes-allapot">–</span>
+      <button class="fejlec-gomb" onclick="kilepes()">Kilépés</button>
+    </div>
+  </header>
+
+  <nav class="nav-oldal" id="nav"></nav>
+
+  <main class="tartalom" id="tartalom"></main>
+</div>
+
+<!-- ══ FIREBASE + APP LOGIKA ══ -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence }
+    from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+  // ── Firebase beállítás (ez nyilvános adat, a védelmet a Firestore szabályok adják) ──
+  const firebaseConfig = {
+    apiKey: "AIzaSyAg39QlSTJiK3PqmyA1Dgo03u1dPt7y24Q",
+    authDomain: "kertesz-app.firebaseapp.com",
+    projectId: "kertesz-app",
+    storageBucket: "kertesz-app.firebasestorage.app",
+    messagingSenderId: "636634224251",
+    appId: "1:636634224251:web:dc3e6180ae54942de3b4de"
+  };
+
+  const fbApp = initializeApp(firebaseConfig);
+  const db = getFirestore(fbApp);
+  const auth = getAuth(fbApp);
+  setPersistence(auth, browserLocalPersistence); // bejelentkezve marad a tableten/telefonon
+
+  // Az új app adatai IDE kerülnek (a régi app: app/adatok – azt nem bántjuk)
+  const ADAT_DOC = doc(db, 'v2', 'adatok');
+
+  // ════════════════════════════════════════════
+  //  ADATMODELL
+  // ════════════════════════════════════════════
+  const uresAdat = () => ({
+    dolgozok: [],        // {id, nev, telefon, nadrag_meret, polo_meret, cipo_meret, kesztyu_meret, jogositvany, ruha_datum, ruha_kiosztasok:[]}
+    kertek: [],          // {id, nev, cim, kapcsolattarto, kapcsolattarto_tel, gondozok:[], vezerlok:[{id, nev, tipus, indulas, ossz_perc, megjegyzes, zonak:[...]}]}
+    autok: [],           // {id, nev, rendszam, muszaki, olajcsere_km, jelenlegi_km, gumi_meret, gumi_tipus, szerviz_szukseges, szerviz_megjegyzes}
+    auditok: [],
+    feladatok: [],
+    igenyek: [],
+    munkanaplo: [],
+    notesz_kategoriak: ['Általános'],
+    notesz_jegyzetek: [],
+    penzugyek: [],
+    penzugy_beallitas: { kezdo_osszeg: 0, limit: 0 }
+  });
+
+  let adat = uresAdat();
+  let adatBetoltve = false;   // amíg nincs betöltve, nem mentünk (nehogy üres adattal felülírjuk)
+
+  // ════════════════════════════════════════════
+  //  MENTÉS / BETÖLTÉS
+  // ════════════════════════════════════════════
+  const allapot = (szoveg) => { document.getElementById('mentes-allapot').textContent = szoveg; };
+  let adatbazisHiba = null;
+
+  async function adatBetolt() {
+    allapot('⏳ Betöltés…');
+    try {
+      const snap = await getDoc(ADAT_DOC);
+      if (snap.exists() && snap.data().adat) {
+        adat = { ...uresAdat(), ...snap.data().adat };
+      }
+      adatBetoltve = true;
+      adatbazisHiba = null;
+      allapot('✅ Szinkronban');
+    } catch (e) {
+      console.error('Betöltési hiba:', e);
+      adatbazisHiba = e.code || e.message;
+      allapot('⚠️ Nincs adatbázis-kapcsolat');
+    }
+  }
+
+  let mentesIdozito = null;
+  // Bármelyik modul ezt hívja, ha változott valami. 1 mp-et vár, hogy ne mentsen minden gombnyomásra.
+  window.ment = function () {
+    if (!adatBetoltve) return;
+    allapot('⏳ Mentés…');
+    clearTimeout(mentesIdozito);
+    mentesIdozito = setTimeout(async () => {
+      try {
+        await setDoc(ADAT_DOC, { adat, mentve: new Date().toISOString() });
+        allapot('✅ Mentve ' + new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }));
+      } catch (e) {
+        console.error('Mentési hiba:', e);
+        allapot('⚠️ Mentés sikertelen');
+      }
+    }, 1000);
+  };
+
+  // A többi modul innen éri el az adatokat
+  window.getAdat = () => adat;
+
+  // ════════════════════════════════════════════
+  //  NAVIGÁCIÓ
+  // ════════════════════════════════════════════
+  const MENU = [
+    { szekcio: 'Főmenü' },
+    { id: 'iranyito',   ikon: '🏠', nev: 'Irányítóközpont' },
+    { szekcio: 'Nyilvántartás' },
+    { id: 'dolgozok',   ikon: '👷', nev: 'Dolgozók' },
+    { id: 'kertek',     ikon: '🌳', nev: 'Kertek' },
+    { id: 'ontozes',    ikon: '💧', nev: 'Öntözés' },
+    { id: 'autok',      ikon: '🚗', nev: 'Autók' },
+    { szekcio: 'Ellenőrzés' },
+    { id: 'auditok',    ikon: '📋', nev: 'Auditok' },
+    { szekcio: 'Munka' },
+    { id: 'feladatok',  ikon: '✅', nev: 'Feladatok' },
+    { id: 'igenyek',    ikon: '📬', nev: 'Igények' },
+    { id: 'munkanaplo', ikon: '📓', nev: 'Munkanapló' },
+    { id: 'notesz',     ikon: '🗒️', nev: 'Notesz' },
+    { szekcio: 'Pénz' },
+    { id: 'penzugyek',  ikon: '💰', nev: 'Pénzügyek' }
+  ];
+
+  // Ide kerülnek majd a modulok rajzoló függvényei: OLDALAK.dolgozok = (elem) => { ... }
+  window.OLDALAK = window.OLDALAK || {};
+  let aktivOldal = 'iranyito';
+
+  function navRajzol() {
+    document.getElementById('nav').innerHTML = MENU.map(m =>
+      m.szekcio
+        ? `<div class="nav-szekcio-cim">${m.szekcio}</div>`
+        : `<div class="nav-elem ${m.id === aktivOldal ? 'aktiv' : ''}" onclick="oldalValt('${m.id}')">
+             <span class="nav-ikon">${m.ikon}</span><span class="nav-szoveg">${m.nev}</span>
+           </div>`
+    ).join('');
+  }
+
+  window.oldalValt = function (id) {
+    aktivOldal = id;
+    localStorage.setItem('mv2-oldal', id);
+    navRajzol();
+    oldalRajzol();
+    window.scrollTo(0, 0);
+  };
+
+  function oldalRajzol() {
+    const elem = document.getElementById('tartalom');
+    const menu = MENU.find(m => m.id === aktivOldal) || MENU[1];
+    if (window.OLDALAK[menu.id]) {
+      window.OLDALAK[menu.id](elem);
+    } else {
+      elem.innerHTML = `
+        <h1 class="oldal-cim">${menu.ikon} ${menu.nev}</h1>
+        <div class="kartya hamarosan">
+          <div class="hamarosan-ikon">🚧</div>
+          <div>Ez a modul a következő blokkokban készül el.</div>
+        </div>`;
+    }
+  }
+
+  // ── Irányítóközpont (egyelőre csak állapot) ──
+  window.OLDALAK.iranyito = (elem) => {
+    const ma = new Date().toLocaleDateString('hu-HU', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+    const db_ = (t) => (adat[t] || []).length;
+    elem.innerHTML = `
+      <div class="hero">
+        <div class="hero-cim">Szia János! 👋</div>
+        <div class="hero-alcim">${ma}</div>
+      </div>
+      <div class="kartya">
+        <div class="allapot-sor">${auth.currentUser ? '✅' : '❌'} Bejelentkezve: <b>${auth.currentUser?.email || '–'}</b></div>
+        <div class="allapot-sor">${adatBetoltve ? '✅ Adatbázis rendben' : '⚠️ Az adatbázis még nem érhető el' + (adatbazisHiba ? ` <small>(${adatbazisHiba})</small>` : '')}</div>
+        <div class="allapot-sor">👷 ${db_('dolgozok')} dolgozó · 🌳 ${db_('kertek')} kert · 🚗 ${db_('autok')} autó</div>
+      </div>
+      <div class="kartya hamarosan">
+        <div class="hamarosan-ikon">🚧</div>
+        <div>A figyelmeztetések és a napi áttekintés a következő blokkokban jönnek.</div>
+      </div>`;
+  };
+
+  // ════════════════════════════════════════════
+  //  BELÉPÉS / KILÉPÉS
+  // ════════════════════════════════════════════
+  const HIBAK = {
+    'auth/invalid-credential': 'Hibás e-mail vagy jelszó.',
+    'auth/invalid-email': 'Az e-mail cím formátuma nem jó.',
+    'auth/user-disabled': 'Ez a felhasználó le van tiltva.',
+    'auth/too-many-requests': 'Túl sok próbálkozás. Várj pár percet, és próbáld újra.',
+    'auth/network-request-failed': 'Nincs internetkapcsolat.'
+  };
+
+  document.getElementById('belepes-urlap').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const gomb = document.getElementById('belepes-gomb');
+    const hiba = document.getElementById('belepes-hiba');
+    hiba.classList.add('rejtett');
+    gomb.disabled = true;
+    gomb.textContent = 'Belépés…';
+    try {
+      await signInWithEmailAndPassword(auth,
+        document.getElementById('belepes-email').value.trim(),
+        document.getElementById('belepes-jelszo').value);
+    } catch (err) {
+      hiba.textContent = HIBAK[err.code] || ('Nem sikerült belépni (' + err.code + ').');
+      hiba.classList.remove('rejtett');
+    }
+    gomb.disabled = false;
+    gomb.textContent = 'Belépés';
+  });
+
+  window.kilepes = async function () {
+    if (!confirm('Biztosan kilépsz?')) return;
+    await signOut(auth);
+  };
+
+  onAuthStateChanged(auth, async (user) => {
+    document.getElementById('betolto').classList.add('rejtett');
+    if (user) {
+      document.getElementById('belepes').classList.add('rejtett');
+      document.getElementById('app').classList.remove('rejtett');
+      aktivOldal = localStorage.getItem('mv2-oldal') || 'iranyito';
+      navRajzol();
+      oldalRajzol();
+      await adatBetolt();
+      oldalRajzol();
+    } else {
+      adat = uresAdat();
+      adatBetoltve = false;
+      document.getElementById('app').classList.add('rejtett');
+      document.getElementById('belepes').classList.remove('rejtett');
+      document.getElementById('belepes-jelszo').value = '';
+    }
+  });
+</script>
+</body>
+</html>
