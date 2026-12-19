@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 19. – Auditok kész, mind a 11 menüpont elkészült)
+(Utoljára frissítve: 2026. 12. 19. – Auditok kész, „Én felelek” a kerteknél, modern kinézet)
 
 ---
 
@@ -53,7 +53,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 |------|---------|------------|
 | 🏠 Irányítóközpont | ✅ kész | Figyelmeztetések szintek szerint (kattintható), 7 napos teendők, nyitott igények, régi adatok áthozása gomb |
 | 👷 Dolgozók | ✅ kész | Méretek, fix/mozgó brigád, jogsi, ruhakiosztás (1 év után 🟡) |
-| 🌳 Kertek | ✅ kész | Cím, kapcsolattartó, gondozók (pipálós) |
+| 🌳 Kertek | ✅ kész | Cím, kapcsolattartó, gondozók (pipálós), 👤 „Én felelek” jelölő (szűrő: Összes / Enyém / Helyettesé; a címkére koppintva vált) |
 | 💧 Öntözés | ✅ kész | Vezérlők + zónák kertenként; össz perc = zónák összege; vége = indulás + össz; hibás zóna 🔴 |
 | 🚗 Autók | ✅ kész | Műszaki (30 nap), olajcsere (1000 km), gumi évszak (nyári nov–feb, téli márc–okt), szerviz; gyors km-frissítés |
 | ✅ Feladatok | ✅ kész | Gyors felvétel, csoportok határidő szerint, ismétlődés (heti/kétheti/havi/éves), visszanyitáskor a következő példány törlődik |
@@ -66,7 +66,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 ### Adatmodell (v2/adatok → adat)
 ```
 dolgozok:   {id, nev, telefon, nadrag_meret, polo_meret, cipo_meret, kesztyu_meret, jogositvany, brigad_tipus:'fix'|'mozgo', ruha_datum, ruha_kiosztasok:[{id, datum, tipusok:[]}]}
-kertek:     {id, nev, cim, kapcsolattarto, kapcsolattarto_tel, gondozok:[dolgozoId], vezerlok:[{id, nev, tipus, indulas, ossz_perc, megjegyzes, zonak:[{id, szam, nev, tipus, perc, megjegyzes, hibas}]}]}  (a régiből jött frekvencia/utolso_elvegzett mező is megvan, nem használjuk)
+kertek:     {id, nev, cim, kapcsolattarto, kapcsolattarto_tel, gondozok:[dolgozoId], en_felelek (bool; ha nincs megadva = igen), vezerlok:[{id, nev, tipus, indulas, ossz_perc, megjegyzes, zonak:[{id, szam, nev, tipus, perc, megjegyzes, hibas}]}]}  (a régiből jött frekvencia/utolso_elvegzett mező is megvan, nem használjuk)
 autok:      {id, nev, rendszam, muszaki, jelenlegi_km, olajcsere_km, gumi_meret, gumi_tipus, szerviz_szukseges, szerviz_megjegyzes}
 feladatok:  {id, nev, helyszin, hatarido, ismetlodes:''|'heti'|'ketheti'|'havi'|'eves', statusz:'aktív'|'kész', kesz_datum, kovetkezo_id, megjegyzes, letrehozva}
 igenyek:    {id, cim, kert_id, hatarido, megjegyzes, lezart, lezarva, letrehozva, tetelek:[{id, nev, mennyiseg, kesz}]}
@@ -87,6 +87,14 @@ athozva (ISO), notesz_alap_kesz (bool)
 - Éles indulás: 2027. január
 
 ---
+
+## Saját kertek (en_felelek)
+- János helyettese néhány kertet visz, ezek gyakran cserélődnek → minden kert fel van víve, és pipálja, melyik az övé
+- Az Irányítóközpontban CSAK a saját kertekhez tartozó dolgok látszanak: hibás zónák, kert-audit figyelmeztetések, igények (kert_id), feladatok (ha a helyszín egy nem saját kert neve) – segédek: `sajatKert(k)`, `sajatKertId(id)`, `sajatHelyszin(nev)`
+- A többi menüben (Kertek, Öntözés, Auditok, Feladatok, Igények) minden kert ugyanúgy kezelhető
+
+## Kinézet
+- „Modern kinézet” réteg a CSS végén (`✨ MODERN KINÉZET`): világos üveghatású fejléc, lebegő oldalmenü, Plus Jakarta Sans (címek) + Inter (szöveg), lekerekítettebb kártyák/gombok, mélyebb smaragdzöld. Szándékosan eltér a régi apptól.
 
 ## Auditok – részletek
 - Figyelmeztetések: utolsó audit > 30 nap → 🟡 (soha nem auditált célra nincs figyelmeztetés); utolsó átlag < 2.5 → 🟠; telephely zöldhulladék ≥ h1 🟠, ≥ h2 🔴
