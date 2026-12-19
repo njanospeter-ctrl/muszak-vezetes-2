@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 19.)
+(Utoljára frissítve: 2026. 12. 19. – Auditok kész, mind a 11 menüpont elkészült)
 
 ---
 
@@ -61,7 +61,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 | 📓 Munkanapló | ✅ kész | „Ma” gyors mező, hónapok szerint, keresés kiemeléssel |
 | 🗒️ Notesz | ✅ kész | Kategóriák (Általános, Kertekről, Ötletek, Átbeszélős cuccok + bővíthető), kitűzés, keresés |
 | 💰 Pénzügyek | ✅ kész | Nálam lévő pénz, kezdő összeg + limit, kiadás/bevétel, ÁFás számla leadás követése |
-| 📋 Auditok | ⏳ KÖVETKEZŐ | Lásd lent |
+| 📋 Auditok | ✅ kész | Kert / Autó / Telephely + ⚙️ Sablonok fül; ❌/✅/⭐/n/a (üresen indul, kitöltetlen → kérdez, n/a-ként ment); grafikon, trend, PDF, szerkesztés; ❌ → „🔍 Csak ellenőrzés” feladat |
 
 ### Adatmodell (v2/adatok → adat)
 ```
@@ -74,7 +74,10 @@ munkanaplo: {id, datum, ido, szoveg}
 notesz_kategoriak: [string], notesz_jegyzetek: {id, cim, kategoria, szoveg, kituzve, letrehozva, modositva}
 penzugyek:  {id, tipus:'kiadás'|'bevétel', osszeg, datum, nev, kert, afas, szamla_datum, leadva_kinek, megjegyzes}
 penzugy_beallitas: {kezdo_osszeg, limit}
-auditok: []   ← még üres, az Auditok blokkban jön
+auditok:    {id, tipus:'kert'|'auto'|'telephely', cel_id (kert/autó id, telephelynél ''), datum, felelosok:[dolgozoId], ertekelesek:[{temakor, pont, ertek: 1|3|5|'na'}], osszatlag (null ha mind n/a), megjegyzes, letrehozva, + kert: fenntarto_jelen, autó: km, telephely: zoldhulladek (%)}
+audit_sablonok: {kert|auto|telephely: [{temakor, pontok:[string]}]}  (ha nincs, ALAP_SABLONOK a kódban; az audit a saját pontjait tárolja, így a sablon változása a régieket nem érinti)
+audit_beallitas: {h1, h2}  (zöldhulladék %: 🟠 h1, 🔴 h2; alap 80/90)
+feladatok auditból: + ellenorzes:true, audit_id, audit_pont ('Témakör_Pont'), felelos (nevek), ismetlo_hiba (az előző auditon is ❌); határidő = audit + 7 nap; audit szerkesztésekor a nyitott ilyen feladatok újragenerálódnak, a kész ellenőrzések maradnak; audit törlésekor a nyitottak törlődnek
 athozva (ISO), notesz_alap_kesz (bool)
 ```
 
@@ -85,10 +88,12 @@ athozva (ISO), notesz_alap_kesz (bool)
 
 ---
 
-## Következő: 📋 Auditok blokk
-- Régi app logikája (referencia: `muszak-vezetes` repo index.html): kert audit (38 pont, 7 témakör, 1–5 vagy n/a) + autó audit, témakör-átlagok, összátlag, PDF export (a „hozni kell” lista NEM kerül a PDF-be), utólag szerkeszthető, gondozó hozzárendelés, fenntartó jelen volt-e, teendők az auditból (ismétlődő jelölés).
-- Régi figyelmeztetés: dolgozó auditja 1 hónapnál régebbi → figyelmeztetés.
-- Mielőtt építesz: kérdezd meg Jánost, mit tartson meg / mit változtasson a régi audithoz képest (pl. pontrendszer – egy korábbi beszélgetésben ❌/✅/⭐ háromállású pontozás is szóba került).
+## Auditok – részletek
+- Figyelmeztetések: utolsó audit > 30 nap → 🟡 (soha nem auditált célra nincs figyelmeztetés); utolsó átlag < 2.5 → 🟠; telephely zöldhulladék ≥ h1 🟠, ≥ h2 🔴
+- Átlag: ❌=1, ✅=3, ⭐=5, n/a nem számít; színek: < 2.5 piros, < 3.5 narancs, egyébként zöld
+- Felelősök: kertnél a kert gondozói előre bejelölve; telephelynél csak a mozgó brigádosok listázva; autónál bárki
+- Autó audit km-állása frissíti az autó jelenlegi_km-ét, ha nagyobb
+- PDF: új ablak + böngésző nyomtatás („Mentés PDF-ként”)
 
 ## Később
 - Éjszakai automatikus adatmentés fájlba, amit Claude reggel olvas (napi összefoglalóhoz) – pl. GitHub Actions; Claude-nak írnia nem kell az appba
