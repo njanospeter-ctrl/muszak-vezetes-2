@@ -847,7 +847,8 @@
       }));
     });
     // 💧 Hibás zónák, kertenként összevonva
-    adat.kertek.filter(sajatKert).forEach(k => {
+    // (téli szünetben – nov. 30. és márc. 15. között – nem jelennek meg)
+    if (!oentozesiSzunet()) adat.kertek.filter(sajatKert).forEach(k => {
       const hibas = hibasZonak(k);
       if (hibas.length) lista.push({
         szint: 1, ikon: '💧', cim: k.nev,
@@ -1339,6 +1340,12 @@
   const vezerloKeres = (kId, vId) => adat.kertek.find(k => k.id === kId)?.vezerlok?.find(v => v.id === vId);
   const osszPercFrissit = (v) => { v.ossz_perc = (v.zonak || []).reduce((s, z) => s + (Number(z.perc) || 0), 0); };
 
+  // Téli öntözési szünet: nov. 30. – márc. 15. (mindkét nap benne van). Ilyenkor a hibás zónák nem kerülnek az Irányítóközpontba.
+  function oentozesiSzunet(iso = maiDatum()) {
+    const hn = iso.slice(5);   // 'HH-NN'
+    return hn >= '11-30' || hn <= '03-15';
+  }
+
   window.OLDALAK.ontozes = (elem) => {
     const kertek = [...adat.kertek].sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
     const osszHibas = kertek.reduce((s, k) => s + hibasZonak(k).length, 0);
@@ -1347,6 +1354,7 @@
       <div class="oldal-fej">
         <h1 class="oldal-cim">💧 Öntözés ${osszHibas ? `<span class="tag tag-piros">⚠️ ${osszHibas} hibás zóna</span>` : ''}</h1>
       </div>
+      ${oentozesiSzunet() && osszHibas ? `<div class="kartya elem-info" style="margin-bottom:14px">❄️ Téli szünet (nov. 30. – márc. 15.): a hibás zónák most nem jelennek meg az Irányítóközpontban. Márc. 16-tól újra szólnak.</div>` : ''}
       ${kertek.length > 5 ? kereso('ontozes', 'Keresés kert vagy vezérlő alapján') : ''}
       ${kertek.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">💧</div>Előbb vegyél fel egy kertet a Kertek menüben.</div>` : ''}
       ${szurt.map(k => `
