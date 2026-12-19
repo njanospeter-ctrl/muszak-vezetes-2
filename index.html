@@ -350,6 +350,19 @@
   .tetel-szerk input { flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--nap-sotet); border-radius: var(--radius-kis); font-size: 15px; font-family: inherit; background: var(--nap); }
   .megjegyzes { margin-top: 10px; font-size: 13px; color: var(--szoveg-halvany); padding: 8px 10px; background: var(--nap); border-radius: 8px; white-space: pre-wrap; }
 
+  /* ── MUNKANAPLÓ / NOTESZ (5. blokk) ── */
+  .naplo-mezo { width: 100%; padding: 12px 14px; border: 1.5px solid var(--nap-sotet); border-radius: var(--radius-kis); font-size: 16px; font-family: inherit; background: var(--nap); resize: vertical; line-height: 1.5; }
+  .naplo-mezo:focus { outline: none; border-color: var(--zold-accent); background: var(--feher); }
+  .naplo-bejegyzes { border-left: 4px solid #8d6e63; cursor: pointer; padding: 14px 18px; margin-bottom: 10px; }
+  .naplo-datum { font-family: 'Bitter', serif; font-size: 14px; font-weight: 700; color: var(--barna); margin-bottom: 6px; }
+  .naplo-szoveg { font-size: 15px; line-height: 1.6; white-space: pre-wrap; }
+  mark { background: #fff59d; padding: 0 2px; border-radius: 3px; }
+  .jegyzet-racs { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; align-items: start; }
+  .jegyzet { margin-bottom: 0; cursor: pointer; border-top: 4px solid #8d6e63; transition: transform 0.15s; }
+  .jegyzet:hover { transform: translateY(-2px); }
+  .jegyzet-cim { font-family: 'Bitter', serif; font-size: 16px; font-weight: 700; }
+  .jegyzet-szoveg { font-size: 14px; line-height: 1.6; white-space: pre-wrap; max-height: 200px; overflow: hidden; margin-top: 6px; -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent); mask-image: linear-gradient(180deg, #000 80%, transparent); }
+
   /* ── TABLET / TELEFON ── */
   @media (max-width: 900px) {
     .nav-oldal { width: 80px; }
@@ -624,6 +637,7 @@
   window.ugrik = (oldal, id) => {
     keresesek[oldal] = '';
     if (oldal === 'feladatok') feladatNezet = 'aktiv';
+    if (oldal === 'notesz') noteszKat = '';
     if (oldal === 'igenyek') { igenyNezet = 'nyitott'; igenyKertSzuro = ''; }
     oldalValt(oldal);
     setTimeout(() => {
@@ -1594,6 +1608,197 @@
     else adat.igenyek.push({ id: uid(), lezart: false, letrehozva: maiDatum(), ...uj });
     modalZar();
     valtozott('✅ Igény mentve');
+  };
+
+  // ════════════════════════════════════════════
+  //  📓 MUNKANAPLÓ (5. blokk)
+  // ════════════════════════════════════════════
+  const napNev = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('hu-HU', { month: 'long', day: 'numeric', weekday: 'long' });
+  const honapNev = (kulcs) => new Date(kulcs + '-15T12:00:00').toLocaleDateString('hu-HU', { year: 'numeric', month: 'long' });
+  // Szöveg kiírása úgy, hogy a keresett szó ki legyen emelve
+  const kiemel = (szoveg, kereses) => {
+    const s = esc(szoveg);
+    const k = (kereses || '').trim();
+    if (!k) return s;
+    return s.replace(new RegExp(esc(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), m => `<mark>${m}</mark>`);
+  };
+
+  window.OLDALAK.munkanaplo = (elem) => {
+    const k = keresesek.munkanaplo || '';
+    const lista = [...adat.munkanaplo].sort((a, b) => b.datum.localeCompare(a.datum) || (b.ido || '').localeCompare(a.ido || ''))
+      .filter(b => illik('munkanaplo', b.szoveg, b.datum));
+    const maiVan = adat.munkanaplo.some(b => b.datum === maiDatum());
+    const honapok = {};
+    lista.forEach(b => { (honapok[b.datum.slice(0, 7)] = honapok[b.datum.slice(0, 7)] || []).push(b); });
+    elem.innerHTML = `
+      <div class="oldal-fej">
+        <h1 class="oldal-cim">📓 Munkanapló</h1>
+        <button class="gomb gomb-masodlagos" onclick="naploModal()">＋ Másik napra</button>
+      </div>
+      <div class="kartya">
+        <div class="elem-nev" style="margin-bottom:8px">✍️ Ma – ${napNev(maiDatum())}${maiVan ? ' <span class="tag tag-zold">már van bejegyzés</span>' : ''}</div>
+        <textarea id="naplo-ma" class="naplo-mezo" rows="3" placeholder="Mi történt ma? (hol voltatok, mit csináltatok, ki volt, mi jött közbe…)"></textarea>
+        <div style="display:flex;justify-content:flex-end;margin-top:8px">
+          <button class="gomb gomb-zold gomb-kis" onclick="naploGyors()">💾 Mentés</button>
+        </div>
+      </div>
+      ${adat.munkanaplo.length > 3 ? kereso('munkanaplo', 'Keresés a naplóban…') : ''}
+      ${adat.munkanaplo.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">📓</div>Még nincs bejegyzés. Írd le fent, mi történt ma!</div>` : ''}
+      ${adat.munkanaplo.length && !lista.length ? `<div class="kartya ures">Nincs találat.</div>` : ''}
+      ${Object.entries(honapok).map(([kulcs, bej]) => `
+        <div class="figy-csoport">📅 ${honapNev(kulcs)} (${bej.length})</div>
+        ${bej.map(b => `
+          <div class="kartya naplo-bejegyzes" id="elem-${b.id}" onclick="naploModal('${b.id}')">
+            <div class="naplo-datum">🗓️ ${napNev(b.datum)}</div>
+            <div class="naplo-szoveg">${kiemel(b.szoveg, k)}</div>
+          </div>`).join('')}
+      `).join('')}`;
+  };
+
+  window.naploGyors = () => {
+    const szoveg = document.getElementById('naplo-ma').value.trim();
+    if (!szoveg) return ertesit('❌ Írj valamit a bejegyzésbe!', true);
+    adat.munkanaplo.push({ id: uid(), datum: maiDatum(), ido: new Date().toTimeString().slice(0, 5), szoveg });
+    valtozott('✅ Bejegyzés mentve');
+  };
+
+  window.naploModal = (id) => {
+    const b = adat.munkanaplo.find(x => x.id === id) || {};
+    modalNyit(id ? 'Bejegyzés szerkesztése' : 'Új bejegyzés', `
+      ${mezo('Dátum', input('n-datum', b.datum || maiDatum(), 'type="date"'))}
+      ${mezo('Bejegyzés', `<textarea id="n-szoveg" rows="8">${esc(b.szoveg)}</textarea>`)}
+    `, `${id ? `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="naploTorol('${id}')">🗑️ Törlés</button>` : ''}
+        <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="naploMent('${id || ''}')">💾 Mentés</button>`);
+  };
+
+  window.naploMent = (id) => {
+    const szoveg = document.getElementById('n-szoveg').value.trim();
+    const datum = ertek('n-datum');
+    if (!szoveg || !datum) return ertesit('❌ A dátum és a szöveg kötelező!', true);
+    if (id) Object.assign(adat.munkanaplo.find(x => x.id === id), { datum, szoveg });
+    else adat.munkanaplo.push({ id: uid(), datum, ido: '', szoveg });
+    modalZar();
+    valtozott('✅ Bejegyzés mentve');
+  };
+
+  window.naploTorol = (id) => {
+    if (!confirm('Biztosan törlöd ezt a bejegyzést?')) return;
+    adat.munkanaplo = adat.munkanaplo.filter(x => x.id !== id);
+    modalZar();
+    valtozott('🗑️ Bejegyzés törölve');
+  };
+
+  // ════════════════════════════════════════════
+  //  🗒️ NOTESZ (kategorizált jegyzetek)
+  // ════════════════════════════════════════════
+  let noteszKat = '';   // '' = összes
+
+  window.OLDALAK.notesz = (elem) => {
+    if (!adat.notesz_kategoriak?.length) adat.notesz_kategoriak = ['Általános'];
+    const k = keresesek.notesz || '';
+    const lista = adat.notesz_jegyzetek
+      .filter(j => (!noteszKat || j.kategoria === noteszKat) && illik('notesz', j.cim, j.szoveg))
+      .sort((a, b) => (b.kituzve ? 1 : 0) - (a.kituzve ? 1 : 0) || (b.modositva || b.letrehozva || '').localeCompare(a.modositva || a.letrehozva || ''));
+    const db = (kat) => adat.notesz_jegyzetek.filter(j => j.kategoria === kat).length;
+    elem.innerHTML = `
+      <div class="oldal-fej">
+        <h1 class="oldal-cim">🗒️ Notesz</h1>
+        <div style="display:flex;gap:8px">
+          <button class="gomb gomb-masodlagos" onclick="kategoriaModal()" title="Kategóriák">⚙️</button>
+          <button class="gomb gomb-zold" onclick="jegyzetModal()">＋ Új jegyzet</button>
+        </div>
+      </div>
+      <div class="fulek">
+        <button class="ful ${!noteszKat ? 'aktiv' : ''}" onclick="noteszKatValt('')">Összes <span class="tag tag-szurke">${adat.notesz_jegyzetek.length}</span></button>
+        ${adat.notesz_kategoriak.map((kat, i) => `<button class="ful ${noteszKat === kat ? 'aktiv' : ''}" onclick="noteszKatValt(${i})">${esc(kat)} <span class="tag tag-szurke">${db(kat)}</span></button>`).join('')}
+      </div>
+      ${adat.notesz_jegyzetek.length > 3 ? kereso('notesz', 'Keresés a jegyzetekben…') : ''}
+      ${lista.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">🗒️</div>${adat.notesz_jegyzetek.length ? 'Nincs jegyzet itt.' : 'Még nincs jegyzet.'}</div>` : ''}
+      <div class="jegyzet-racs">
+        ${lista.map(j => `
+          <div class="kartya jegyzet" id="elem-${j.id}" onclick="jegyzetModal('${j.id}')">
+            <div class="elem-sor" style="justify-content:space-between;margin-bottom:4px">
+              <span class="jegyzet-cim">${j.kituzve ? '📌 ' : ''}${kiemel(j.cim, k)}</span>
+            </div>
+            ${!noteszKat ? `<div class="elem-info"><span class="tag tag-szurke">${esc(j.kategoria)}</span></div>` : ''}
+            <div class="jegyzet-szoveg">${kiemel(j.szoveg, k)}</div>
+            <div class="elem-info" style="margin:8px 0 0;font-size:11px">📅 ${datumFmt(j.letrehozva)}${j.modositva ? ` · módosítva ${datumFmt(j.modositva)}` : ''}</div>
+          </div>`).join('')}
+      </div>`;
+  };
+
+  window.noteszKatValt = (i) => { noteszKat = i === '' ? '' : adat.notesz_kategoriak[i]; oldalRajzol(); };
+
+  window.jegyzetModal = (id) => {
+    const j = adat.notesz_jegyzetek.find(x => x.id === id) || {};
+    const alapKat = j.kategoria || noteszKat || adat.notesz_kategoriak[0];
+    modalNyit(id ? 'Jegyzet szerkesztése' : 'Új jegyzet', `
+      ${mezo('Cím *', input('j-cim', j.cim, 'placeholder="Miről szól?"'))}
+      ${mezo('Kategória', `<select id="j-kat">${adat.notesz_kategoriak.map(k => `<option ${k === alapKat ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`)}
+      ${mezo('Tartalom', `<textarea id="j-szoveg" rows="9">${esc(j.szoveg)}</textarea>`)}
+      <label class="jelolo"><input type="checkbox" id="j-kituz" ${j.kituzve ? 'checked' : ''}> 📌 Kitűzés (mindig felül legyen)</label>
+    `, `${id ? `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="jegyzetTorol('${id}')">🗑️ Törlés</button>` : ''}
+        <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="jegyzetMent('${id || ''}')">💾 Mentés</button>`);
+    if (!id) setTimeout(() => document.getElementById('j-cim')?.focus(), 50);
+  };
+
+  window.jegyzetMent = (id) => {
+    const cim = ertek('j-cim');
+    if (!cim) return ertesit('❌ A cím kötelező!', true);
+    const uj = { cim, kategoria: ertek('j-kat'), szoveg: document.getElementById('j-szoveg').value.trim(), kituzve: pipa('j-kituz') };
+    if (id) Object.assign(adat.notesz_jegyzetek.find(x => x.id === id), uj, { modositva: maiDatum() });
+    else adat.notesz_jegyzetek.push({ id: uid(), letrehozva: maiDatum(), modositva: '', ...uj });
+    modalZar();
+    valtozott('✅ Jegyzet mentve');
+  };
+
+  window.jegyzetTorol = (id) => {
+    if (!confirm('Biztosan törlöd ezt a jegyzetet?')) return;
+    adat.notesz_jegyzetek = adat.notesz_jegyzetek.filter(x => x.id !== id);
+    modalZar();
+    valtozott('🗑️ Jegyzet törölve');
+  };
+
+  // Kategóriák kezelése: átnevezés (a jegyzetek is átkerülnek), új, törlés
+  let katSzerk = [];
+  const katListaRajzol = () => {
+    document.getElementById('kat-lista').innerHTML = katSzerk.map((k, i) => `
+      <div class="tetel-szerk">
+        <input value="${esc(k.nev)}" placeholder="Kategória neve" oninput="katSzerkLista[${i}].nev=this.value">
+        <span class="elem-info" style="margin:auto 4px;white-space:nowrap">${k.eredeti ? adat.notesz_jegyzetek.filter(j => j.kategoria === k.eredeti).length + ' db' : 'új'}</span>
+        <button type="button" class="gomb gomb-veszelyes gomb-kis" onclick="katSzerkTorol(${i})">🗑️</button>
+      </div>`).join('');
+  };
+  Object.defineProperty(window, 'katSzerkLista', { get: () => katSzerk });
+
+  window.kategoriaModal = () => {
+    katSzerk = adat.notesz_kategoriak.map(k => ({ nev: k, eredeti: k }));
+    modalNyit('⚙️ Kategóriák', `
+      <div id="kat-lista"></div>
+      <button type="button" class="gomb gomb-masodlagos gomb-kis" onclick="katSzerkUj()">＋ Új kategória</button>
+      <div class="elem-info" style="margin-top:12px">Ha átnevezel egy kategóriát, a jegyzetei vele mennek. Ha törölsz egyet, a jegyzetei az első kategóriába kerülnek.</div>
+    `, `<button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="kategoriakMent()">💾 Mentés</button>`);
+    katListaRajzol();
+  };
+  window.katSzerkUj = () => { katSzerk.push({ nev: '', eredeti: '' }); katListaRajzol(); const m = document.querySelectorAll('#kat-lista input'); m[m.length - 1]?.focus(); };
+  window.katSzerkTorol = (i) => { katSzerk.splice(i, 1); katListaRajzol(); };
+
+  window.kategoriakMent = () => {
+    const uj = katSzerk.map(k => ({ ...k, nev: k.nev.trim() })).filter(k => k.nev);
+    if (!uj.length) return ertesit('❌ Legalább egy kategória kell!', true);
+    const nevek = uj.map(k => k.nev);
+    if (new Set(nevek).size !== nevek.length) return ertesit('❌ Két kategória neve egyezik!', true);
+    adat.notesz_jegyzetek.forEach(j => {
+      const k = uj.find(x => x.eredeti === j.kategoria);
+      j.kategoria = k ? k.nev : nevek[0];
+    });
+    adat.notesz_kategoriak = nevek;
+    if (noteszKat && !nevek.includes(noteszKat)) noteszKat = '';
+    modalZar();
+    valtozott('✅ Kategóriák mentve');
   };
 
   // ════════════════════════════════════════════
