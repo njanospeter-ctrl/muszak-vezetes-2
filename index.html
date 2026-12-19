@@ -301,6 +301,9 @@
     .elem-kartya { flex-direction: column; }
     .elem-gombok { justify-content: flex-start; }
     .ful-szuro { margin-left: 0; max-width: none; width: 100%; }
+    .mutatok { gap: 10px; }
+    .mutato-szam { font-size: 16px; }
+    .egyenleg-szam { font-size: 30px; }
   }
 
   /* ── IRÁNYÍTÓKÖZPONT (3. blokk) ── */
@@ -362,6 +365,19 @@
   .jegyzet:hover { transform: translateY(-2px); }
   .jegyzet-cim { font-family: 'Bitter', serif; font-size: 16px; font-weight: 700; }
   .jegyzet-szoveg { font-size: 14px; line-height: 1.6; white-space: pre-wrap; max-height: 200px; overflow: hidden; margin-top: 6px; -webkit-mask-image: linear-gradient(180deg, #000 80%, transparent); mask-image: linear-gradient(180deg, #000 80%, transparent); }
+
+  /* ── PÉNZÜGYEK (6. blokk) ── */
+  .egyenleg { background: linear-gradient(135deg, var(--zold) 0%, var(--zold-vilagos) 100%); color: white; border-radius: var(--radius); padding: 22px 24px; margin-bottom: 14px; box-shadow: var(--arnyek); }
+  .egyenleg.alacsony { background: linear-gradient(135deg, #b71c1c 0%, var(--piros) 100%); }
+  .egyenleg-szam { font-family: 'Bitter', serif; font-size: 38px; font-weight: 700; margin: 2px 0 4px; }
+  .egyenleg-gombok { display: flex; gap: 10px; margin-top: 14px; }
+  .mutatok { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .mutato { text-align: center; padding: 14px; }
+  .mutato-szam { font-family: 'Bitter', serif; font-size: 20px; font-weight: 700; }
+  .penz-sor { display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--nap-sotet); cursor: pointer; }
+  .penz-sor:last-child { border-bottom: none; }
+  .penz-ikon { font-size: 18px; }
+  .penz-osszeg { font-family: 'Bitter', serif; font-weight: 700; font-size: 15px; white-space: nowrap; }
 
   /* ── TABLET / TELEFON ── */
   @media (max-width: 900px) {
@@ -470,7 +486,7 @@
     feladatok: [],
     igenyek: [],
     munkanaplo: [],
-    notesz_kategoriak: ['Általános'],
+    notesz_kategoriak: ['Általános', 'Kertekről', 'Ötletek', 'Átbeszélős cuccok'],
     notesz_jegyzetek: [],
     penzugyek: [],
     penzugy_beallitas: { kezdo_osszeg: 0, limit: 0 }
@@ -494,6 +510,14 @@
       }
       adatBetoltve = true;
       adatbazisHiba = null;
+      // Egyszeri beállítás: a régi app notesz-kategóriái (jegyzetek nélkül)
+      if (!adat.notesz_alap_kesz) {
+        if (!adat.notesz_jegyzetek.length && adat.notesz_kategoriak.join() === 'Általános') {
+          adat.notesz_kategoriak = ['Általános', 'Kertekről', 'Ötletek', 'Átbeszélős cuccok'];
+        }
+        adat.notesz_alap_kesz = true;
+        window.ment();
+      }
       allapot('✅ Szinkronban');
     } catch (e) {
       console.error('Betöltési hiba:', e);
@@ -630,6 +654,17 @@
         oldal: 'igenyek', id: i.id
       });
     });
+    // 💰 Pénz
+    if (limitAlatt()) lista.push({
+      szint: 1, ikon: '💰', cim: 'Kevés pénz van nálad',
+      szoveg: `Nálad: ${ft(egyenleg())} · limit: ${ft(penzBeallitas().limit)}`, oldal: 'penzugyek', id: ''
+    });
+    const leadando = adat.penzugyek.filter(leadatlan);
+    if (leadando.length) lista.push({
+      szint: 3, ikon: '🧾', cim: `${leadando.length} ÁFás számla leadásra vár`,
+      szoveg: `Összesen ${ft(leadando.reduce((s, p) => s + Number(p.osszeg || 0), 0))} · legrégebbi: ${datumFmt(leadando.map(p => p.datum).sort()[0])}`,
+      oldal: 'penzugyek', id: 'leadatlan'
+    });
     return lista.sort((a, b) => a.szint - b.szint || a.cim.localeCompare(b.cim, 'hu'));
   }
 
@@ -638,6 +673,7 @@
     keresesek[oldal] = '';
     if (oldal === 'feladatok') feladatNezet = 'aktiv';
     if (oldal === 'notesz') noteszKat = '';
+    if (oldal === 'penzugyek') penzSzuro = id === 'leadatlan' ? 'leadatlan' : 'osszes';
     if (oldal === 'igenyek') { igenyNezet = 'nyitott'; igenyKertSzuro = ''; }
     oldalValt(oldal);
     setTimeout(() => {
@@ -1799,6 +1835,151 @@
     if (noteszKat && !nevek.includes(noteszKat)) noteszKat = '';
     modalZar();
     valtozott('✅ Kategóriák mentve');
+  };
+
+  // ════════════════════════════════════════════
+  //  💰 PÉNZÜGYEK – nálam lévő pénz (6. blokk)
+  // ════════════════════════════════════════════
+  const ft = (n) => Math.round(Number(n) || 0).toLocaleString('hu-HU') + ' Ft';
+  const penzBeallitas = () => (adat.penzugy_beallitas = adat.penzugy_beallitas || { kezdo_osszeg: 0, limit: 0 });
+  const egyenleg = () => adat.penzugyek.reduce((s, p) => s + (p.tipus === 'bevétel' ? 1 : -1) * (Number(p.osszeg) || 0), Number(penzBeallitas().kezdo_osszeg) || 0);
+  const limitAlatt = () => { const l = Number(penzBeallitas().limit); return l > 0 && egyenleg() <= l; };
+  // ÁFás számla, amit még nem adtál le
+  const leadatlan = (p) => p.tipus === 'kiadás' && p.afas && !p.szamla_datum;
+  let penzSzuro = 'osszes';   // osszes | kiadas | bevetel | leadatlan
+
+  window.OLDALAK.penzugyek = (elem) => {
+    const b = penzBeallitas();
+    const e = egyenleg();
+    const most = maiDatum().slice(0, 7);
+    const haviKi = adat.penzugyek.filter(p => p.tipus === 'kiadás' && p.datum?.startsWith(most)).reduce((s, p) => s + Number(p.osszeg || 0), 0);
+    const haviBe = adat.penzugyek.filter(p => p.tipus === 'bevétel' && p.datum?.startsWith(most)).reduce((s, p) => s + Number(p.osszeg || 0), 0);
+    const leadatlanDb = adat.penzugyek.filter(leadatlan).length;
+    const lista = adat.penzugyek
+      .filter(p => penzSzuro === 'osszes' || (penzSzuro === 'kiadas' && p.tipus === 'kiadás') || (penzSzuro === 'bevetel' && p.tipus === 'bevétel') || (penzSzuro === 'leadatlan' && leadatlan(p)))
+      .filter(p => illik('penzugyek', p.nev, p.kert, p.leadva_kinek, p.megjegyzes, String(p.osszeg)))
+      .sort((a, c) => (c.datum || '').localeCompare(a.datum || ''));
+    const honapok = {};
+    lista.forEach(p => { const k = (p.datum || '????-??').slice(0, 7); (honapok[k] = honapok[k] || []).push(p); });
+
+    elem.innerHTML = `
+      <div class="oldal-fej">
+        <h1 class="oldal-cim">💰 Pénzügyek</h1>
+        <button class="gomb gomb-masodlagos" onclick="penzBeallitasModal()" title="Beállítások">⚙️</button>
+      </div>
+      <div class="egyenleg ${limitAlatt() ? 'alacsony' : ''}">
+        <div style="font-size:13px;opacity:.85">Nálam lévő összeg</div>
+        <div class="egyenleg-szam">${ft(e)}</div>
+        <div style="font-size:13px;opacity:.85">${limitAlatt() ? `⚠️ Limit alatt! (limit: ${ft(b.limit)})` : Number(b.limit) > 0 ? `Limit: ${ft(b.limit)}` : 'Nincs limit beállítva (⚙️)'}</div>
+        <div class="egyenleg-gombok">
+          <button class="gomb gomb-kis" style="background:white;color:var(--piros)" onclick="penzModal('kiadás')">➖ Kiadás</button>
+          <button class="gomb gomb-kis" style="background:white;color:var(--zold)" onclick="penzModal('bevétel')">➕ Bevétel</button>
+        </div>
+      </div>
+      <div class="mutatok">
+        <div class="kartya mutato"><div class="mutato-szam" style="color:var(--piros)">−${ft(haviKi)}</div><div class="elem-info">Kiadás ebben a hónapban</div></div>
+        <div class="kartya mutato"><div class="mutato-szam" style="color:var(--zold)">+${ft(haviBe)}</div><div class="elem-info">Bevétel ebben a hónapban</div></div>
+      </div>
+      <div class="fulek">
+        <button class="ful ${penzSzuro === 'osszes' ? 'aktiv' : ''}" onclick="penzSzuroValt('osszes')">Összes</button>
+        <button class="ful ${penzSzuro === 'kiadas' ? 'aktiv' : ''}" onclick="penzSzuroValt('kiadas')">Kiadások</button>
+        <button class="ful ${penzSzuro === 'bevetel' ? 'aktiv' : ''}" onclick="penzSzuroValt('bevetel')">Bevételek</button>
+        <button class="ful ${penzSzuro === 'leadatlan' ? 'aktiv' : ''}" onclick="penzSzuroValt('leadatlan')">🧾 Leadandó számla ${leadatlanDb ? `<span class="tag tag-narancs">${leadatlanDb}</span>` : ''}</button>
+      </div>
+      ${adat.penzugyek.length > 5 ? kereso('penzugyek', 'Keresés megnevezés, kert, összeg alapján…') : ''}
+      ${lista.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">💰</div>${adat.penzugyek.length ? 'Nincs ilyen tétel.' : 'Még nincs tétel. Kiadást vagy bevételt a fenti gombokkal rögzíthetsz.'}</div>` : ''}
+      ${Object.entries(honapok).map(([k, tetelek]) => {
+        const ki = tetelek.filter(p => p.tipus === 'kiadás').reduce((s, p) => s + Number(p.osszeg || 0), 0);
+        const be = tetelek.filter(p => p.tipus === 'bevétel').reduce((s, p) => s + Number(p.osszeg || 0), 0);
+        return `
+        <div class="figy-csoport">📅 ${k.includes('?') ? 'Dátum nélkül' : honapNev(k)} · <span style="color:var(--piros)">−${ft(ki)}</span> · <span style="color:var(--zold)">+${ft(be)}</span></div>
+        <div class="kartya" style="padding:4px 12px">
+          ${tetelek.map(p => `
+            <div class="penz-sor" id="elem-${p.id}" onclick="penzModal('${p.tipus}','${p.id}')">
+              <span class="penz-ikon">${p.tipus === 'bevétel' ? '💚' : '🔴'}</span>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600">${esc(p.nev || (p.tipus === 'bevétel' ? 'Bevétel' : 'Kiadás'))}</div>
+                <div class="elem-info" style="margin:0">
+                  ${datumFmt(p.datum)}${p.kert ? ` · 🌳 ${esc(p.kert)}` : ''}
+                  ${p.afas ? (p.szamla_datum ? ` · 🧾 leadva ${datumFmt(p.szamla_datum)}${p.leadva_kinek ? ' – ' + esc(p.leadva_kinek) : ''}` : ' · <span style="color:var(--narancs);font-weight:600">🧾 számla leadandó</span>') : ''}
+                  ${p.megjegyzes ? ` · ${esc(p.megjegyzes)}` : ''}
+                </div>
+              </div>
+              <div class="penz-osszeg" style="color:${p.tipus === 'bevétel' ? 'var(--zold)' : 'var(--piros)'}">${p.tipus === 'bevétel' ? '+' : '−'}${ft(p.osszeg)}</div>
+            </div>`).join('')}
+        </div>`;
+      }).join('')}`;
+  };
+
+  window.penzSzuroValt = (sz) => { penzSzuro = sz; oldalRajzol(); };
+
+  window.penzModal = (tipus, id) => {
+    const p = adat.penzugyek.find(x => x.id === id) || {};
+    const kiadas = tipus === 'kiadás';
+    const helyek = ['Telephely', ...[...adat.kertek].sort((a, b) => a.nev.localeCompare(b.nev, 'hu')).map(k => k.nev)];
+    if (p.kert && !helyek.includes(p.kert)) helyek.push(p.kert);
+    modalNyit(`${kiadas ? '🔴' : '💚'} ${id ? 'Szerkesztés' : kiadas ? 'Új kiadás' : 'Új bevétel'}`, `
+      ${mezo(kiadas ? 'Megnevezés *' : 'Megnevezés (pl. kitől kaptad)', input('p-nev', p.nev, `placeholder="${kiadas ? 'Mit vettél?' : 'pl. Ellátmány az irodától'}"`))}
+      <div class="form-sor">
+        ${mezo('Összeg (Ft) *', input('p-osszeg', p.osszeg, 'type="number" inputmode="numeric" min="0"'))}
+        ${mezo('Dátum', input('p-datum', p.datum || maiDatum(), 'type="date"'))}
+      </div>
+      ${kiadas ? `
+        ${mezo('Kert / helyszín', `<select id="p-kert"><option value="">–</option>${helyek.map(h => `<option ${p.kert === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>`)}
+        <label class="jelolo"><input type="checkbox" id="p-afas" ${p.afas ? 'checked' : ''} onchange="document.getElementById('p-szamla').style.display=this.checked?'':'none'"> 🧾 ÁFás számla van</label>
+        <div id="p-szamla" style="${p.afas ? '' : 'display:none'}">
+          <div class="form-sor">
+            ${mezo('Számla leadva (dátum)', input('p-szamla-datum', p.szamla_datum, 'type="date"'))}
+            ${mezo('Kinek adtam le', input('p-leadva', p.leadva_kinek))}
+          </div>
+          <div class="elem-info">Amíg nincs leadási dátum, a számla a „🧾 Leadandó számla” fülön és az Irányítóközpontban is látszik.</div>
+        </div>` : ''}
+      ${mezo('Megjegyzés', input('p-megj', p.megjegyzes))}
+    `, `${id ? `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="penzTorol('${id}')">🗑️ Törlés</button>` : ''}
+        <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="penzMent('${tipus}','${id || ''}')">💾 Mentés</button>`);
+    setTimeout(() => document.getElementById(kiadas ? 'p-nev' : 'p-osszeg')?.focus(), 50);
+  };
+
+  window.penzMent = (tipus, id) => {
+    const osszeg = szam('p-osszeg');
+    const nev = ertek('p-nev');
+    if (!osszeg || osszeg <= 0) return ertesit('❌ Adj meg egy összeget!', true);
+    if (tipus === 'kiadás' && !nev) return ertesit('❌ A megnevezés kötelező!', true);
+    const afas = tipus === 'kiadás' && pipa('p-afas');
+    const uj = {
+      tipus, osszeg, nev, datum: ertek('p-datum') || maiDatum(), megjegyzes: ertek('p-megj'),
+      kert: tipus === 'kiadás' ? ertek('p-kert') : '',
+      afas, szamla_datum: afas ? ertek('p-szamla-datum') : '', leadva_kinek: afas ? ertek('p-leadva') : ''
+    };
+    if (id) Object.assign(adat.penzugyek.find(x => x.id === id), uj);
+    else adat.penzugyek.push({ id: uid(), ...uj });
+    modalZar();
+    valtozott(`✅ ${tipus === 'bevétel' ? 'Bevétel' : 'Kiadás'} mentve · Nálad: ${ft(egyenleg())}`);
+  };
+
+  window.penzTorol = (id) => {
+    if (!confirm('Biztosan törlöd ezt a tételt?')) return;
+    adat.penzugyek = adat.penzugyek.filter(x => x.id !== id);
+    modalZar();
+    valtozott('🗑️ Tétel törölve');
+  };
+
+  window.penzBeallitasModal = () => {
+    const b = penzBeallitas();
+    modalNyit('⚙️ Pénzügyi beállítások', `
+      ${mezo('Kezdő összeg (Ft)', input('pb-kezdo', b.kezdo_osszeg || 0, 'type="number" inputmode="numeric"'))}
+      <div class="elem-info" style="margin:-6px 0 12px">Ennyi pénz volt nálad, amikor elkezdted vezetni. Ehhez adódnak hozzá a bevételek, és ebből vonódnak le a kiadások.</div>
+      ${mezo('Figyelmeztetési limit (Ft)', input('pb-limit', b.limit || 0, 'type="number" inputmode="numeric" placeholder="0 = nincs"'))}
+      <div class="elem-info" style="margin-top:-6px">Ha a nálad lévő összeg ez alá csökken, piros figyelmeztetés jön az Irányítóközpontban. 0 = nincs figyelmeztetés.</div>
+    `, `<button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="penzBeallitasMent()">💾 Mentés</button>`);
+  };
+
+  window.penzBeallitasMent = () => {
+    adat.penzugy_beallitas = { kezdo_osszeg: szam('pb-kezdo') || 0, limit: szam('pb-limit') || 0 };
+    modalZar();
+    valtozott('✅ Beállítások mentve');
   };
 
   // ════════════════════════════════════════════
