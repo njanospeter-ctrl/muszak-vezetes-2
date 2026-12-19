@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 19. – Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet)
+(Utoljára frissítve: 2026. 12. 19. – Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
 
 ---
 
@@ -66,7 +66,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 | 📓 Munkanapló | ✅ kész | „Ma” gyors mező, hónapok szerint, keresés kiemeléssel |
 | 🗒️ Notesz | ✅ kész | Kategóriák (Általános, Kertekről, Ötletek, Átbeszélős cuccok + bővíthető), kitűzés, keresés |
 | 💰 Pénzügyek | ✅ kész | Nálam lévő pénz, kezdő összeg + limit, kiadás/bevétel, ÁFás számla leadás követése |
-| 📋 Auditok | ✅ kész | Kert / Autó / Telephely + ⚙️ Sablonok fül; ❌/✅/⭐/n/a (üresen indul, kitöltetlen → kérdez, n/a-ként ment); grafikon, trend, PDF, szerkesztés; ❌ → „🔍 Csak ellenőrzés” feladat |
+| 📋 Auditok | ✅ kész | Kert / Autó / Telephely + ⚙️ Sablonok fül; ❌/✅/⭐/n/a (üresen indul, kitöltetlen → kérdez, n/a-ként ment); grafikon, trend, PDF, szerkesztés; ❌ → célonként 1 „🔍 Csak ellenőrzés” feladat (pontlistával) |
 
 ### Adatmodell (v2/adatok → adat)
 ```
@@ -82,7 +82,7 @@ penzugy_beallitas: {kezdo_osszeg, limit}
 auditok:    {id, tipus:'kert'|'auto'|'telephely', cel_id (kert/autó id, telephelynél ''), datum, felelosok:[dolgozoId], ertekelesek:[{temakor, pont, ertek: 1|3|5|'na'}], osszatlag (null ha mind n/a), megjegyzes, letrehozva, + kert: fenntarto_jelen, autó: km, telephely: zoldhulladek (%)}
 audit_sablonok: {kert|auto|telephely: [{temakor, pontok:[string]}]}  (ha nincs, ALAP_SABLONOK a kódban; az audit a saját pontjait tárolja, így a sablon változása a régieket nem érinti)
 audit_beallitas: {h1, h2}  (zöldhulladék %: 🟠 h1, 🔴 h2; alap 80/90)
-feladatok auditból: + ellenorzes:true, audit_id, audit_pont ('Témakör_Pont'), felelos (nevek), ismetlo_hiba (az előző auditon is ❌); határidő = audit + 7 nap; audit szerkesztésekor a nyitott ilyen feladatok újragenerálódnak, a kész ellenőrzések maradnak; audit törlésekor a nyitottak törlődnek
+feladatok auditból: EGY feladat célonként (kert/autó/telephely), mindig a legutolsó audit alapján – nev 'Audit javítások (N pont)', + ellenorzes:true, audit_id, audit_cel ('kert:<id>' / 'auto:<id>' / 'telephely:'), audit_pontok:[{temakor, pont, teendo, ismetlo}], felelos (nevek), ismetlo_hiba (bármelyik pont az előző auditon is ❌); határidő = audit + 7 nap. `auditTeendokFrissit(tipus, celId)`: törli a cél nyitott audit-feladatát, és a legutolsó audit ❌-eiből újat csinál (ha az már ki van pipálva, nem); mentéskor és audittörléskor fut
 athozva (ISO), notesz_alap_kesz (bool)
 ```
 

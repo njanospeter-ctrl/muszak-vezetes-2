@@ -402,6 +402,9 @@
   .ellenorzes-info { background: #e3f2fd; color: #0d47a1; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.5; }
   .modal.modal-szeles { max-width: 720px; }
   .nem-sajat { opacity: 0.72; }
+  .audit-pont-lista { margin-top: 8px; background: rgba(255,255,255,0.6); border-radius: 8px; padding: 6px 10px; }
+  .audit-pont-lista div { padding: 4px 0; border-bottom: 1px solid rgba(13,71,161,0.08); }
+  .audit-pont-lista div:last-child { border-bottom: none; }
   .atlag { font-weight: 700; white-space: nowrap; font-size: 14px; }
   .audit-sor { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid var(--nap-sotet); cursor: pointer; }
   .audit-sor:hover { background: var(--nap); }
@@ -1647,7 +1650,8 @@
         <button class="pipa-gomb ${kesz ? 'bepipalt' : ''}" onclick="feladatKesz('${f.id}')" title="${kesz ? 'Visszanyitás' : f.ellenorzes ? 'Ellenőrizve, rendben' : 'Kész'}">${kesz ? '✓' : ''}</button>
         <div style="flex:1;min-width:0" onclick="feladatModal('${f.id}')">
           <div class="feladat-nev">${esc(f.nev)}</div>
-          ${f.ellenorzes ? `<div class="elem-sor" style="margin:3px 0 0;gap:4px"><span class="tag tag-kek">🔍 Csak ellenőrzés${f.felelos ? ' · 👷 ' + esc(f.felelos) : ''}</span>${f.ismetlo_hiba ? '<span class="tag tag-piros">🔁 Ismétlődő hiba</span>' : ''}</div>` : ''}
+          ${f.ellenorzes ? `<div class="elem-sor" style="margin:3px 0 0;gap:4px"><span class="tag tag-kek">🔍 Csak ellenőrzés${f.felelos ? ' · 👷 ' + esc(f.felelos) : ''}</span>${f.ismetlo_hiba ? '<span class="tag tag-piros">🔁 Ismétlődő hiba</span>' : ''}</div>
+            ${f.audit_pontok?.length ? `<div class="elem-info" style="margin:3px 0 0">❌ ${esc(f.audit_pontok.slice(0, 3).map(x => x.teendo).join(', '))}${f.audit_pontok.length > 3 ? ` … +${f.audit_pontok.length - 3}` : ''}</div>` : ''}` : ''}
           <div class="elem-info" style="margin:2px 0 0">
             ${f.hatarido ? `📅 ${datumFmt(f.hatarido)}` : ''}
             ${f.helyszin ? ` · 📍 ${esc(f.helyszin)}` : ''}
@@ -1713,8 +1717,9 @@
       ${mezo('Ismétlődés', `<select id="f-ism"><option value="">Nem ismétlődik</option>${Object.entries(ISMETLODES).map(([k, v]) => `<option value="${k}" ${f.ismetlodes === k ? 'selected' : ''}>${v.replace('🔄 ', '')}</option>`).join('')}</select>`)}
       ${mezo('Megjegyzés', `<textarea id="f-megj" rows="2">${esc(f.megjegyzes)}</textarea>`)}
       ${f.ellenorzes ? `<div class="ellenorzes-info">🔍 <b>Auditból jött teendő</b> – ezt a kollégák csinálják meg, neked csak ellenőrizned kell. Ha rendben van, pipáld ki.
-        ${f.felelos ? `<br>👷 Felelős: ${esc(f.felelos)}` : ''}${f.ismetlo_hiba ? '<br>🔁 Az előző auditon is ❌ volt.' : ''}
-        ${adat.auditok.some(a => a.id === f.audit_id) ? `<br><button class="gomb gomb-masodlagos gomb-kis" style="margin-top:8px" onclick="auditReszletek('${f.audit_id}')">📋 Audit megnyitása</button>` : ''}</div>` : `<div class="elem-info">Ismétlődő feladatnál a „kész” jelölés után automatikusan létrejön a következő.</div>`}
+        ${f.felelos ? `<br>👷 Felelős: ${esc(f.felelos)}` : ''}
+        ${f.audit_pontok?.length ? `<div class="audit-pont-lista">${f.audit_pontok.map(x => `<div>❌ ${esc(x.teendo)}${x.ismetlo ? ' <span class="tag tag-piros">🔁 előző auditon is</span>' : ''}</div>`).join('')}</div>` : (f.ismetlo_hiba ? '<br>🔁 Az előző auditon is ❌ volt.' : '')}
+        ${adat.auditok.some(a => a.id === f.audit_id) ? `<div><button class="gomb gomb-masodlagos gomb-kis" style="margin-top:8px" onclick="auditReszletek('${f.audit_id}')">📋 Audit megnyitása</button></div>` : ''}</div>` : `<div class="elem-info">Ismétlődő feladatnál a „kész” jelölés után automatikusan létrejön a következő.</div>`}
     `, `${id ? `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="feladatTorol('${id}')">🗑️ Törlés</button>` : ''}
         <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
         <button class="gomb gomb-zold" onclick="feladatMent('${id || ''}')">💾 Mentés</button>`);
@@ -2565,31 +2570,34 @@
     let audit = adat.auditok.find(x => x.id === id);
     if (audit) Object.assign(audit, uj);
     else adat.auditok.push(audit = { id: uid(), letrehozva: new Date().toISOString(), ...uj });
-    const db = auditTeendokFrissit(audit);
+    const db = auditTeendokFrissit(audit.tipus, audit.cel_id);
     modalZar();
-    valtozott(`✅ Audit mentve${db ? ` · ${db} teendő a Feladatokba` : ''}`);
+    valtozott(`✅ Audit mentve${db ? ` · 1 feladat (${db} pont) a Feladatokba` : ''}`);
   };
 
-  // A ❌ pontokból feladatok. Szerkesztéskor a még nyitott feladatokat újragenerálja, a késznek jelölteket megtartja.
-  function auditTeendokFrissit(audit) {
-    adat.feladatok = adat.feladatok.filter(f => !(f.audit_id === audit.id && f.statusz !== 'kész'));
-    const keszek = adat.feladatok.filter(f => f.audit_id === audit.id).map(f => f.audit_pont);
-    const lista = celAuditjai(audit.tipus, audit.cel_id);
-    const elozo = lista[lista.findIndex(a => a.id === audit.id) - 1];
+  // A ❌ pontokból EGY feladat kertenként / autónként / a telephelyre, mindig a legutolsó audit alapján.
+  // Új audit (vagy törlés) után a korábbi nyitott audit-feladat helyére az új kerül; a kipipáltak maradnak.
+  function auditTeendokFrissit(tipus, celId) {
+    const lista = celAuditjai(tipus, celId);
+    const idk = new Set(lista.map(a => a.id));
+    const celKulcs = tipus + ':' + (celId || '');
+    const ehhez = (f) => f.ellenorzes && (f.audit_cel === celKulcs || idk.has(f.audit_id));
+    adat.feladatok = adat.feladatok.filter(f => !(ehhez(f) && f.statusz !== 'kész'));
+    const utolso = lista[lista.length - 1];
+    if (!utolso) return 0;
+    const hibak = (utolso.ertekelesek || []).filter(e => e.ertek === 1);
+    if (!hibak.length) return 0;
+    if (adat.feladatok.some(f => ehhez(f) && f.audit_id === utolso.id)) return 0;   // ezt már kipipáltad
+    const elozo = lista[lista.length - 2];
     const elozoHibak = new Set((elozo?.ertekelesek || []).filter(e => e.ertek === 1).map(e => e.temakor + '_' + e.pont));
-    const felelos = dolgozoNevek(audit.felelosok).join(', ');
-    let db = 0;
-    audit.ertekelesek.filter(e => e.ertek === 1).forEach(e => {
-      const kulcs = e.temakor + '_' + e.pont;
-      if (keszek.includes(kulcs)) return;
-      adat.feladatok.push({
-        id: uid(), nev: teendoSzoveg(e.temakor, e.pont), helyszin: auditCelNev(audit),
-        hatarido: datumPlusz(audit.datum, 7), ismetlodes: '', statusz: 'aktív', letrehozva: maiDatum(), megjegyzes: '',
-        ellenorzes: true, audit_id: audit.id, audit_pont: kulcs, felelos, ismetlo_hiba: elozoHibak.has(kulcs)
-      });
-      db++;
+    const pontok = hibak.map(e => ({ temakor: e.temakor, pont: e.pont, teendo: teendoSzoveg(e.temakor, e.pont), ismetlo: elozoHibak.has(e.temakor + '_' + e.pont) }));
+    adat.feladatok.push({
+      id: uid(), nev: `Audit javítások (${pontok.length} pont)`, helyszin: auditCelNev(utolso),
+      hatarido: datumPlusz(utolso.datum, 7), ismetlodes: '', statusz: 'aktív', letrehozva: maiDatum(), megjegyzes: '',
+      ellenorzes: true, audit_id: utolso.id, audit_cel: celKulcs, audit_pontok: pontok,
+      felelos: dolgozoNevek(utolso.felelosok).join(', '), ismetlo_hiba: pontok.some(x => x.ismetlo)
     });
-    return db;
+    return pontok.length;
   }
 
   // ── Részletek ──
@@ -2614,7 +2622,7 @@
         ${a.fenntarto_jelen ? '🤝 Fenntartó jelen volt<br>' : ''}
         ${a.km ? `📏 ${Number(a.km).toLocaleString('hu-HU')} km<br>` : ''}
         ${a.zoldhulladek != null && a.tipus === 'telephely' ? `🌿 Zöldhulladék: <b style="color:${a.zoldhulladek >= h.h2 ? 'var(--piros)' : a.zoldhulladek >= h.h1 ? 'var(--narancs)' : 'inherit'}">${a.zoldhulladek}%</b><br>` : ''}
-        ${feladatai.length ? `🔍 Teendők: ${keszDb} / ${feladatai.length} ellenőrizve` : ''}
+        ${feladatai.length ? `🔍 Feladat: ${keszDb ? '✅ ellenőrizve' : 'nyitott – ellenőrzésre vár'}` : ''}
       </div>
       ${temakorAtlagok(a).map(t => `
         <details class="temakor-blokk">
@@ -2634,10 +2642,10 @@
   window.auditTorol = (id) => {
     const a = adat.auditok.find(x => x.id === id);
     if (!a) return;
-    const nyitott = adat.feladatok.filter(f => f.audit_id === id && f.statusz !== 'kész').length;
-    if (!confirm(`Biztosan törlöd ezt az auditot? (${auditCelNev(a)}, ${datumFmt(a.datum)})${nyitott ? `\n\nA belőle lett ${nyitott} nyitott feladat is törlődik.` : ''}`)) return;
+    const nyitott = adat.feladatok.some(f => f.audit_id === id && f.statusz !== 'kész');
+    if (!confirm(`Biztosan törlöd ezt az auditot? (${auditCelNev(a)}, ${datumFmt(a.datum)})${nyitott ? `\n\nA belőle lett nyitott feladat is törlődik.` : ''}`)) return;
     adat.auditok = adat.auditok.filter(x => x.id !== id);
-    adat.feladatok = adat.feladatok.filter(f => !(f.audit_id === id && f.statusz !== 'kész'));
+    auditTeendokFrissit(a.tipus, a.cel_id);   // a feladat ezután az előző audit alapján áll (ha van)
     modalZar();
     valtozott('🗑️ Audit törölve');
   };
