@@ -300,6 +300,7 @@
     .jelolo-racs { grid-template-columns: 1fr; }
     .elem-kartya { flex-direction: column; }
     .elem-gombok { justify-content: flex-start; }
+    .ful-szuro { margin-left: 0; max-width: none; width: 100%; }
   }
 
   /* ── IRÁNYÍTÓKÖZPONT (3. blokk) ── */
@@ -321,6 +322,33 @@
   .nav-elem { position: relative; }
   .kiemelt { animation: kiemel 2s ease; }
   @keyframes kiemel { 0%, 60% { box-shadow: 0 0 0 3px var(--zold-accent), var(--arnyek); } 100% { box-shadow: var(--arnyek); } }
+
+  /* ── FELADATOK / IGÉNYEK (4. blokk) ── */
+  .fulek { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; align-items: center; }
+  .ful { background: var(--feher); border: 1.5px solid var(--nap-sotet); padding: 8px 14px; border-radius: 20px; font-size: 14px; font-family: inherit; cursor: pointer; color: var(--szoveg); display: inline-flex; gap: 6px; align-items: center; }
+  .ful.aktiv { background: var(--zold); border-color: var(--zold); color: white; font-weight: 600; }
+  .ful.aktiv .tag { background: rgba(255,255,255,0.25); color: white; }
+  .ful-szuro { margin-left: auto; padding: 8px 12px; border: 1.5px solid var(--nap-sotet); border-radius: 20px; font-size: 14px; font-family: inherit; background: var(--feher); max-width: 220px; }
+  .gyors-sor { display: flex; gap: 8px; }
+  .gyors-sor input { flex: 1; padding: 10px 12px; border: 1.5px solid var(--nap-sotet); border-radius: var(--radius-kis); font-size: 15px; font-family: inherit; background: var(--nap); }
+  .gyors-sor input:focus { outline: none; border-color: var(--zold-accent); background: var(--feher); }
+  .feladat { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-bottom: 1px solid var(--nap-sotet); cursor: pointer; border-radius: 8px; }
+  .feladat:last-child { border-bottom: none; }
+  .feladat.lejart .feladat-nev { color: var(--piros); }
+  .feladat.ma .feladat-nev { color: var(--narancs); }
+  .feladat.kesz .feladat-nev { text-decoration: line-through; color: var(--szoveg-halvany); }
+  .feladat-nev { font-weight: 600; font-size: 15px; }
+  .pipa-gomb { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--zold-accent); background: white; color: white; font-size: 16px; font-weight: 700; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .pipa-gomb:hover { background: var(--zold-halvany); }
+  .pipa-gomb.bepipalt { background: var(--zold-accent); }
+  .haladas { margin-top: 8px; background: rgba(0,0,0,0.06); border-radius: 6px; height: 6px; overflow: hidden; }
+  .haladas div { height: 100%; background: var(--zold-accent); border-radius: 6px; }
+  .tetel { display: flex; align-items: center; gap: 10px; padding: 8px 2px; font-size: 14px; cursor: pointer; border-bottom: 1px solid rgba(0,0,0,0.04); }
+  .tetel input { width: 20px; height: 20px; accent-color: var(--zold); flex-shrink: 0; }
+  .tetel.kesz span { text-decoration: line-through; color: var(--szoveg-halvany); }
+  .tetel-szerk { display: flex; gap: 6px; margin-bottom: 6px; }
+  .tetel-szerk input { flex: 1; min-width: 0; padding: 10px 12px; border: 1.5px solid var(--nap-sotet); border-radius: var(--radius-kis); font-size: 15px; font-family: inherit; background: var(--nap); }
+  .megjegyzes { margin-top: 10px; font-size: 13px; color: var(--szoveg-halvany); padding: 8px 10px; background: var(--nap); border-radius: 8px; white-space: pre-wrap; }
 
   /* ── TABLET / TELEFON ── */
   @media (max-width: 900px) {
@@ -572,12 +600,31 @@
         oldal: 'dolgozok', id: d.id
       });
     });
+    // ✅ Lejárt feladatok
+    adat.feladatok.filter(f => f.statusz !== 'kész' && f.hatarido && f.hatarido < maiDatum()).forEach(f => lista.push({
+      szint: 1, ikon: '✅', cim: f.nev,
+      szoveg: `Lejárt feladat: ${datumFmt(f.hatarido)}${f.helyszin ? ' · ' + f.helyszin : ''}`,
+      oldal: 'feladatok', id: f.id
+    }));
+    // 📬 Igények határideje
+    adat.igenyek.filter(i => !i.lezart && i.hatarido).forEach(i => {
+      const nap = napokKozott(maiDatum(), i.hatarido);
+      if (nap > 3) return;
+      const kert = adat.kertek.find(k => k.id === i.kert_id)?.nev;
+      lista.push({
+        szint: nap < 0 ? 1 : 2, ikon: '📬', cim: i.cim,
+        szoveg: (nap < 0 ? 'Lejárt igény: ' : nap === 0 ? 'Ma esedékes igény: ' : `Igény ${nap} nap múlva: `) + datumFmt(i.hatarido) + (kert ? ' · ' + kert : ''),
+        oldal: 'igenyek', id: i.id
+      });
+    });
     return lista.sort((a, b) => a.szint - b.szint || a.cim.localeCompare(b.cim, 'hu'));
   }
 
   // Átugrik a modulba, és kiemeli a kártyát
   window.ugrik = (oldal, id) => {
     keresesek[oldal] = '';
+    if (oldal === 'feladatok') feladatNezet = 'aktiv';
+    if (oldal === 'igenyek') { igenyNezet = 'nyitott'; igenyKertSzuro = ''; }
     oldalValt(oldal);
     setTimeout(() => {
       const el = document.getElementById('elem-' + id);
@@ -628,6 +675,39 @@
             </div>`).join('')}
         `).join('')}
       </div>` : ''}
+
+      ${adatBetoltve ? (() => {
+        const ma = maiDatum(), het = datumPlusz(ma, 7);
+        const teendok = adat.feladatok.filter(x => x.statusz !== 'kész' && x.hatarido && x.hatarido >= ma && x.hatarido <= het)
+          .sort((a, b) => a.hatarido.localeCompare(b.hatarido));
+        const nyitott = adat.igenyek.filter(i => !i.lezart).sort((a, b) => (a.hatarido || '9999').localeCompare(b.hatarido || '9999'));
+        return `
+        <div class="kartya">
+          <div class="elem-sor" style="justify-content:space-between">
+            <span class="elem-nev">📌 Teendők a következő 7 napban</span>
+            <button class="gomb gomb-masodlagos gomb-kis" onclick="oldalValt('feladatok')">Összes ›</button>
+          </div>
+          ${teendok.length ? teendok.slice(0, 8).map(feladatSor).join('') : '<div class="elem-info">Nincs feladat a következő 7 napra.</div>'}
+          ${teendok.length > 8 ? `<div class="elem-info" style="margin-top:6px">…és még ${teendok.length - 8}</div>` : ''}
+        </div>
+        <div class="kartya">
+          <div class="elem-sor" style="justify-content:space-between">
+            <span class="elem-nev">📬 Nyitott igények <span class="tag tag-szurke">${nyitott.length}</span></span>
+            <button class="gomb gomb-masodlagos gomb-kis" onclick="oldalValt('igenyek')">Összes ›</button>
+          </div>
+          ${nyitott.length ? nyitott.slice(0, 6).map(i => {
+            const t = i.tetelek || [], k = t.filter(x => x.kesz).length;
+            return `<div class="figy" style="background:var(--nap);border-color:${igenyLejart(i) ? 'var(--piros)' : 'var(--zold-accent)'}" onclick="ugrik('igenyek','${i.id}')">
+              <span class="figy-ikon">📬</span>
+              <div style="flex:1;min-width:0">
+                <div class="figy-cim">${esc(i.cim)}</div>
+                <div class="figy-szoveg">🌳 ${esc(adat.kertek.find(x => x.id === i.kert_id)?.nev || '–')}${i.hatarido ? ' · 📅 ' + datumFmt(i.hatarido) : ''}${t.length ? ` · ${k}/${t.length} kész` : ''}</div>
+              </div>
+              <span class="figy-nyil">›</span>
+            </div>`;
+          }).join('') : '<div class="elem-info">Nincs nyitott igény.</div>'}
+        </div>`;
+      })() : ''}
 
       <div class="kartya">
         <div class="allapot-sor">👷 ${db_('dolgozok')} dolgozó · 🌳 ${db_('kertek')} kert · 💧 ${adat.kertek.reduce((s, k) => s + (k.vezerlok || []).length, 0)} vezérlő · 🚗 ${db_('autok')} autó</div>
@@ -1210,6 +1290,310 @@
     if (!a || !confirm(`Biztosan törlöd: ${a.nev}?`)) return;
     adat.autok = adat.autok.filter(x => x.id !== id);
     valtozott('🗑️ Autó törölve');
+  };
+
+  // ════════════════════════════════════════════
+  //  ✅ FELADATOK (4. blokk)
+  // ════════════════════════════════════════════
+  const ISMETLODES = { heti: '🔄 Heti', ketheti: '🔄 Kéthetente', havi: '🔄 Havi', eves: '🔄 Éves' };
+  let feladatNezet = 'aktiv';
+
+  const datumPlusz = (iso, nap) => {
+    const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + nap);
+    return d.toISOString().slice(0, 10);
+  };
+  const kovetkezoDatum = (iso, ism) => {
+    const alap = iso || maiDatum();
+    if (ism === 'heti') return datumPlusz(alap, 7);
+    if (ism === 'ketheti') return datumPlusz(alap, 14);
+    const d = new Date(alap + 'T12:00:00');
+    if (ism === 'havi') d.setMonth(d.getMonth() + 1);
+    if (ism === 'eves') d.setFullYear(d.getFullYear() + 1);
+    return d.toISOString().slice(0, 10);
+  };
+
+  // Melyik csoportba esik egy aktív feladat
+  const feladatCsoport = (f) => {
+    const ma = maiDatum();
+    if (!f.hatarido) return 'nincs';
+    if (f.hatarido < ma) return 'lejart';
+    if (f.hatarido === ma) return 'ma';
+    if (f.hatarido <= datumPlusz(ma, 7)) return 'het';
+    return 'kesobb';
+  };
+  const FELADAT_CSOPORTOK = [
+    ['lejart', '🔴 Lejárt'], ['ma', '🟠 Ma'], ['het', '🟢 7 napon belül'], ['kesobb', '📅 Később'], ['nincs', '📌 Határidő nélkül']
+  ];
+
+  const feladatSor = (f) => {
+    const kesz = f.statusz === 'kész';
+    const cs = kesz ? '' : feladatCsoport(f);
+    return `
+      <div class="feladat ${cs === 'lejart' ? 'lejart' : cs === 'ma' ? 'ma' : ''} ${kesz ? 'kesz' : ''}" id="elem-${f.id}">
+        <button class="pipa-gomb ${kesz ? 'bepipalt' : ''}" onclick="feladatKesz('${f.id}')" title="${kesz ? 'Visszanyitás' : 'Kész'}">${kesz ? '✓' : ''}</button>
+        <div style="flex:1;min-width:0" onclick="feladatModal('${f.id}')">
+          <div class="feladat-nev">${esc(f.nev)}</div>
+          <div class="elem-info" style="margin:2px 0 0">
+            ${f.hatarido ? `📅 ${datumFmt(f.hatarido)}` : ''}
+            ${f.helyszin ? ` · 📍 ${esc(f.helyszin)}` : ''}
+            ${f.ismetlodes ? ` · ${ISMETLODES[f.ismetlodes] || '🔄'}` : ''}
+            ${kesz && f.kesz_datum ? ` · ✅ ${datumFmt(f.kesz_datum)}` : ''}
+          </div>
+        </div>
+      </div>`;
+  };
+
+  window.OLDALAK.feladatok = (elem) => {
+    const aktiv = adat.feladatok.filter(f => f.statusz !== 'kész')
+      .sort((a, b) => (a.hatarido || '9999').localeCompare(b.hatarido || '9999'));
+    const kesz = adat.feladatok.filter(f => f.statusz === 'kész')
+      .sort((a, b) => (b.kesz_datum || '').localeCompare(a.kesz_datum || '')).slice(0, 50);
+    elem.innerHTML = `
+      <div class="oldal-fej">
+        <h1 class="oldal-cim">✅ Feladatok</h1>
+        <button class="gomb gomb-zold" onclick="feladatModal()">＋ Új feladat</button>
+      </div>
+      <div class="kartya" style="padding:12px 14px">
+        <form class="gyors-sor" onsubmit="event.preventDefault();feladatGyors()">
+          <input id="gyors-feladat" placeholder="Gyors feladat… (Enter: mára felveszi)" autocomplete="off">
+          <button class="gomb gomb-zold gomb-kis" type="submit">＋</button>
+        </form>
+      </div>
+      <div class="fulek">
+        <button class="ful ${feladatNezet === 'aktiv' ? 'aktiv' : ''}" onclick="feladatNezetValt('aktiv')">Aktív <span class="tag tag-szurke">${aktiv.length}</span></button>
+        <button class="ful ${feladatNezet === 'kesz' ? 'aktiv' : ''}" onclick="feladatNezetValt('kesz')">Kész</button>
+      </div>
+      ${feladatNezet === 'aktiv' ? (
+        aktiv.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">🎉</div>Nincs nyitott feladat!</div>` :
+        FELADAT_CSOPORTOK.map(([id, cim]) => {
+          const t = aktiv.filter(f => feladatCsoport(f) === id);
+          return t.length ? `<div class="figy-csoport">${cim} (${t.length})</div><div class="kartya" style="padding:6px 10px">${t.map(feladatSor).join('')}</div>` : '';
+        }).join('')
+      ) : (
+        kesz.length === 0 ? `<div class="kartya ures">Még nincs kész feladat.</div>` :
+        `<div class="kartya" style="padding:6px 10px">${kesz.map(feladatSor).join('')}</div>
+         <div class="elem-info" style="text-align:center">Az utolsó 50 kész feladat látszik.</div>`
+      )}`;
+  };
+
+  window.feladatNezetValt = (n) => { feladatNezet = n; oldalRajzol(); };
+
+  window.feladatGyors = () => {
+    const nev = ertek('gyors-feladat');
+    if (!nev) return;
+    adat.feladatok.push({ id: uid(), nev, helyszin: '', hatarido: maiDatum(), ismetlodes: '', statusz: 'aktív', letrehozva: maiDatum() });
+    valtozott('✅ Feladat felvéve');
+    setTimeout(() => document.getElementById('gyors-feladat')?.focus(), 0);
+  };
+
+  window.feladatModal = (id) => {
+    const f = adat.feladatok.find(x => x.id === id) || {};
+    const helyszinek = [...new Set([...adat.kertek.map(k => k.nev), ...adat.feladatok.map(x => x.helyszin).filter(Boolean)])];
+    modalNyit(id ? 'Feladat szerkesztése' : 'Új feladat', `
+      ${mezo('Feladat *', input('f-nev', f.nev, 'placeholder="Mit kell csinálni?"'))}
+      <div class="form-sor">
+        ${mezo('Helyszín', input('f-hely', f.helyszin, 'list="helyszin-lista" placeholder="pl. kert neve"') + `<datalist id="helyszin-lista">${helyszinek.map(h => `<option value="${esc(h)}">`).join('')}</datalist>`)}
+        ${mezo('Határidő', input('f-hatarido', id ? f.hatarido : maiDatum(), 'type="date"'))}
+      </div>
+      ${mezo('Ismétlődés', `<select id="f-ism"><option value="">Nem ismétlődik</option>${Object.entries(ISMETLODES).map(([k, v]) => `<option value="${k}" ${f.ismetlodes === k ? 'selected' : ''}>${v.replace('🔄 ', '')}</option>`).join('')}</select>`)}
+      ${mezo('Megjegyzés', `<textarea id="f-megj" rows="2">${esc(f.megjegyzes)}</textarea>`)}
+      <div class="elem-info">Ismétlődő feladatnál a „kész” jelölés után automatikusan létrejön a következő.</div>
+    `, `${id ? `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="feladatTorol('${id}')">🗑️ Törlés</button>` : ''}
+        <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="feladatMent('${id || ''}')">💾 Mentés</button>`);
+  };
+
+  window.feladatMent = (id) => {
+    const nev = ertek('f-nev');
+    if (!nev) return ertesit('❌ A feladat megadása kötelező!', true);
+    const uj = { nev, helyszin: ertek('f-hely'), hatarido: ertek('f-hatarido'), ismetlodes: ertek('f-ism'), megjegyzes: ertek('f-megj') };
+    if (id) Object.assign(adat.feladatok.find(x => x.id === id), uj);
+    else adat.feladatok.push({ id: uid(), statusz: 'aktív', letrehozva: maiDatum(), ...uj });
+    modalZar();
+    valtozott('✅ Feladat mentve');
+  };
+
+  window.feladatKesz = (id) => {
+    const f = adat.feladatok.find(x => x.id === id);
+    if (!f) return;
+    if (f.statusz === 'kész') {
+      // Visszanyitás: ha ebből már létrejött a következő ismétlés és az még nincs kész, azt töröljük
+      f.statusz = 'aktív';
+      f.kesz_datum = '';
+      if (f.kovetkezo_id) {
+        const kov = adat.feladatok.find(x => x.id === f.kovetkezo_id);
+        if (kov && kov.statusz !== 'kész') adat.feladatok = adat.feladatok.filter(x => x.id !== kov.id);
+        f.kovetkezo_id = '';
+      }
+      valtozott('↩️ Feladat visszanyitva');
+    } else {
+      f.statusz = 'kész';
+      f.kesz_datum = maiDatum();
+      let uzenet = '✅ Kész!';
+      if (f.ismetlodes) {
+        const kov = { ...f, id: uid(), statusz: 'aktív', kesz_datum: '', kovetkezo_id: '', hatarido: kovetkezoDatum(f.hatarido, f.ismetlodes) };
+        adat.feladatok.push(kov);
+        f.kovetkezo_id = kov.id;
+        uzenet = `✅ Kész! Következő: ${datumFmt(kov.hatarido)}`;
+      }
+      valtozott(uzenet);
+    }
+  };
+
+  window.feladatTorol = (id) => {
+    const f = adat.feladatok.find(x => x.id === id);
+    if (!f || !confirm(`Biztosan törlöd: ${f.nev}?`)) return;
+    adat.feladatok = adat.feladatok.filter(x => x.id !== id);
+    modalZar();
+    valtozott('🗑️ Feladat törölve');
+  };
+
+  // ════════════════════════════════════════════
+  //  📬 IGÉNYEK (fenntartói kérések kertenként)
+  // ════════════════════════════════════════════
+  let igenyNezet = 'nyitott';
+  let igenyKertSzuro = '';
+  let igenyTetelek = [];   // a megnyitott szerkesztőablak tételei
+
+  const igenyLejart = (ig) => !ig.lezart && ig.hatarido && ig.hatarido < maiDatum();
+
+  window.OLDALAK.igenyek = (elem) => {
+    const nyitottDb = adat.igenyek.filter(i => !i.lezart).length;
+    const lista = adat.igenyek
+      .filter(i => (igenyNezet === 'lezart' ? i.lezart : !i.lezart) && (!igenyKertSzuro || i.kert_id === igenyKertSzuro))
+      .sort((a, b) => igenyNezet === 'lezart'
+        ? (b.lezarva || '').localeCompare(a.lezarva || '')
+        : (a.hatarido || '9999').localeCompare(b.hatarido || '9999'));
+    const kertek = [...adat.kertek].sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
+    elem.innerHTML = `
+      <div class="oldal-fej">
+        <h1 class="oldal-cim">📬 Igények</h1>
+        <button class="gomb gomb-zold" onclick="igenyModal()">＋ Új igény</button>
+      </div>
+      <div class="fulek">
+        <button class="ful ${igenyNezet === 'nyitott' ? 'aktiv' : ''}" onclick="igenyNezetValt('nyitott')">Nyitott <span class="tag tag-szurke">${nyitottDb}</span></button>
+        <button class="ful ${igenyNezet === 'lezart' ? 'aktiv' : ''}" onclick="igenyNezetValt('lezart')">Lezárt</button>
+        <select class="ful-szuro" onchange="igenyKertValt(this.value)">
+          <option value="">🌳 Összes kert</option>
+          ${kertek.map(k => `<option value="${k.id}" ${igenyKertSzuro === k.id ? 'selected' : ''}>${esc(k.nev)}</option>`).join('')}
+        </select>
+      </div>
+      ${lista.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">📬</div>${igenyNezet === 'lezart' ? 'Nincs lezárt igény.' : 'Nincs nyitott igény.'}</div>` : ''}
+      ${lista.map(ig => {
+        const kert = adat.kertek.find(k => k.id === ig.kert_id);
+        const tetelek = ig.tetelek || [];
+        const keszDb = tetelek.filter(t => t.kesz).length;
+        const szazalek = tetelek.length ? Math.round(keszDb / tetelek.length * 100) : 0;
+        const lejart = igenyLejart(ig);
+        return `
+        <div class="kartya" id="elem-${ig.id}" style="border-left:4px solid ${ig.lezart ? 'var(--szurke)' : lejart ? 'var(--piros)' : 'var(--zold-accent)'}">
+          <div class="elem-kartya">
+            <div style="flex:1">
+              <div class="elem-sor">
+                <span class="elem-nev">${esc(ig.cim)}</span>
+                ${ig.lezart ? '<span class="tag tag-szurke">✅ Lezárt</span>' : lejart ? '<span class="tag tag-piros">⏰ Lejárt</span>' : ''}
+              </div>
+              <div class="elem-info">🌳 ${esc(kert?.nev || '–')}${ig.hatarido ? ` · 📅 ${datumFmt(ig.hatarido)}` : ''}${tetelek.length ? ` · 📋 ${keszDb}/${tetelek.length} kész` : ''}</div>
+              ${tetelek.length ? `<div class="haladas"><div style="width:${szazalek}%"></div></div>` : ''}
+            </div>
+            <div class="elem-gombok">
+              <button class="gomb ${ig.lezart ? 'gomb-masodlagos' : 'gomb-zold'} gomb-kis" onclick="igenyLezar('${ig.id}')">${ig.lezart ? '🔓 Megnyit' : '✅ Lezár'}</button>
+              <button class="gomb gomb-masodlagos gomb-kis" onclick="igenyModal('${ig.id}')">✏️</button>
+              <button class="gomb gomb-veszelyes gomb-kis" onclick="igenyTorol('${ig.id}')">🗑️</button>
+            </div>
+          </div>
+          ${tetelek.length ? `<div style="margin-top:10px;border-top:1px solid var(--nap-sotet);padding-top:6px">
+            ${tetelek.map(t => `
+              <label class="tetel ${t.kesz ? 'kesz' : ''}">
+                <input type="checkbox" ${t.kesz ? 'checked' : ''} onchange="igenyTetelKesz('${ig.id}','${t.id}',this.checked)">
+                <span style="flex:1">${esc(t.nev)}</span>
+                ${t.mennyiseg ? `<span class="elem-info" style="margin:0">${esc(t.mennyiseg)}</span>` : ''}
+              </label>`).join('')}
+          </div>` : ''}
+          ${ig.megjegyzes ? `<div class="megjegyzes">📝 ${esc(ig.megjegyzes)}</div>` : ''}
+        </div>`;
+      }).join('')}`;
+  };
+
+  window.igenyNezetValt = (n) => { igenyNezet = n; oldalRajzol(); };
+  window.igenyKertValt = (k) => { igenyKertSzuro = k; oldalRajzol(); };
+
+  window.igenyTetelKesz = (igId, tId, kesz) => {
+    const t = adat.igenyek.find(x => x.id === igId)?.tetelek?.find(x => x.id === tId);
+    if (!t) return;
+    t.kesz = kesz;
+    const ig = adat.igenyek.find(x => x.id === igId);
+    const mindKesz = ig.tetelek.length && ig.tetelek.every(x => x.kesz);
+    valtozott();
+    if (mindKesz && !ig.lezart && confirm('Minden tétel kész. Lezárod az igényt?')) igenyLezar(igId);
+  };
+
+  window.igenyLezar = (id) => {
+    const ig = adat.igenyek.find(x => x.id === id);
+    if (!ig) return;
+    ig.lezart = !ig.lezart;
+    ig.lezarva = ig.lezart ? maiDatum() : '';
+    valtozott(ig.lezart ? '✅ Igény lezárva' : '🔓 Igény újranyitva');
+  };
+
+  window.igenyTorol = (id) => {
+    const ig = adat.igenyek.find(x => x.id === id);
+    if (!ig || !confirm(`Biztosan törlöd: ${ig.cim}?`)) return;
+    adat.igenyek = adat.igenyek.filter(x => x.id !== id);
+    valtozott('🗑️ Igény törölve');
+  };
+
+  // A szerkesztőablak tétellistája
+  const igenyTetelekRajzol = () => {
+    document.getElementById('ig-tetelek').innerHTML = igenyTetelek.map((t, i) => `
+      <div class="tetel-szerk">
+        <input value="${esc(t.nev)}" placeholder="Tétel" oninput="igenyTetelek[${i}].nev=this.value">
+        <input value="${esc(t.mennyiseg)}" placeholder="Menny." style="max-width:100px" oninput="igenyTetelek[${i}].mennyiseg=this.value">
+        <button type="button" class="gomb gomb-veszelyes gomb-kis" onclick="igenyTetelTorol(${i})">✕</button>
+      </div>`).join('') || '<div class="elem-info">Még nincs tétel.</div>';
+  };
+  Object.defineProperty(window, 'igenyTetelek', { get: () => igenyTetelek });
+  window.igenyTetelUj = () => {
+    igenyTetelek.push({ id: uid(), nev: '', mennyiseg: '', kesz: false });
+    igenyTetelekRajzol();
+    const mezok = document.querySelectorAll('#ig-tetelek .tetel-szerk input:first-child');
+    mezok[mezok.length - 1]?.focus();
+  };
+  window.igenyTetelTorol = (i) => { igenyTetelek.splice(i, 1); igenyTetelekRajzol(); };
+
+  window.igenyModal = (id) => {
+    if (!adat.kertek.length) return ertesit('❌ Előbb vegyél fel egy kertet!', true);
+    const ig = adat.igenyek.find(x => x.id === id) || {};
+    igenyTetelek = JSON.parse(JSON.stringify(ig.tetelek || []));
+    const kertek = [...adat.kertek].sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
+    const alapKert = ig.kert_id || igenyKertSzuro;
+    modalNyit(id ? 'Igény szerkesztése' : 'Új igény', `
+      ${mezo('Igény címe *', input('ig-cim', ig.cim, 'placeholder="pl. Sövénynyírás a bejáratnál"'))}
+      <div class="form-sor">
+        ${mezo('Kert *', `<select id="ig-kert">${kertek.map(k => `<option value="${k.id}" ${k.id === alapKert ? 'selected' : ''}>${esc(k.nev)}</option>`).join('')}</select>`)}
+        ${mezo('Határidő', input('ig-hatarido', ig.hatarido, 'type="date"'))}
+      </div>
+      <div class="mezo"><label>Tételek</label>
+        <div id="ig-tetelek"></div>
+        <button type="button" class="gomb gomb-masodlagos gomb-kis" style="margin-top:6px" onclick="igenyTetelUj()">＋ Tétel</button>
+      </div>
+      ${mezo('Megjegyzés', `<textarea id="ig-megj" rows="2">${esc(ig.megjegyzes)}</textarea>`)}
+    `, `<button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" onclick="igenyMent('${id || ''}')">💾 Mentés</button>`);
+    igenyTetelekRajzol();
+  };
+
+  window.igenyMent = (id) => {
+    const cim = ertek('ig-cim');
+    if (!cim) return ertesit('❌ A cím kötelező!', true);
+    const uj = {
+      cim, kert_id: ertek('ig-kert'), hatarido: ertek('ig-hatarido'), megjegyzes: ertek('ig-megj'),
+      tetelek: igenyTetelek.map(t => ({ ...t, nev: t.nev.trim(), mennyiseg: (t.mennyiseg || '').trim() })).filter(t => t.nev)
+    };
+    if (id) Object.assign(adat.igenyek.find(x => x.id === id), uj);
+    else adat.igenyek.push({ id: uid(), lezart: false, letrehozva: maiDatum(), ...uj });
+    modalZar();
+    valtozott('✅ Igény mentve');
   };
 
   // ════════════════════════════════════════════
