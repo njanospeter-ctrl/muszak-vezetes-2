@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 19. – Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
+(Utoljára frissítve: 2026. 12. 21. – összecsukható Öntözés; korábban: Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
 
 ---
 
@@ -59,7 +59,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 | 🏠 Irányítóközpont | ✅ kész | Figyelmeztetések szintek szerint (kattintható), 7 napos teendők, nyitott igények, régi adatok áthozása gomb |
 | 👷 Dolgozók | ✅ kész | Méretek, fix/mozgó brigád, jogsi, ruhakiosztás (1 év után 🟡) |
 | 🌳 Kertek | ✅ kész | Cím, kapcsolattartó, gondozók (pipálós), 👤 „Én felelek” jelölő (szűrő: Összes / Enyém / Helyettesé; a címkére koppintva vált) |
-| 💧 Öntözés | ✅ kész | Vezérlők + zónák kertenként; össz perc = zónák összege; vége = indulás + össz; hibás zóna 🔴 – de téli szünetben (nov. 30. – márc. 15., `oentozesiSzunet()`) NEM jelenik meg az Irányítóközpontban, csak az Öntözés oldalon |
+| 💧 Öntözés | ✅ kész | Vezérlők + zónák kertenként; össz perc = zónák összege; vége = indulás + össz; hibás zóna 🔴 – de téli szünetben (nov. 30. – márc. 15., `oentozesiSzunet()`) NEM jelenik meg az Irányítóközpontban, csak az Öntözés oldalon. Kertek és vezérlők összecsukhatók (alapból csukva; nyitottak: localStorage `mv2-ontozes-nyitva`, eszközönként); figyelmeztetésről ugorva a kert és a hibás vezérlő kinyílik |
 | 🚗 Autók | ✅ kész | Műszaki (30 nap), olajcsere (1000 km), gumi évszak (nyári nov–feb, téli márc–okt), szerviz; gyors km-frissítés |
 | ✅ Feladatok | ✅ kész | Gyors felvétel, csoportok határidő szerint, ismétlődés (heti/kétheti/havi/éves), visszanyitáskor a következő példány törlődik |
 | 📬 Igények | ✅ kész | Kertenként, tételek pipálással, haladás, lezárás |

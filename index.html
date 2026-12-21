@@ -272,6 +272,12 @@
   .zona.hibas { background: var(--piros-halvany); border-color: rgba(198,40,40,0.3); color: var(--piros); }
   .zona-szam { font-weight: 700; min-width: 24px; }
   .zona-nev { flex: 1; }
+  .csuk-fej { display: flex; align-items: center; gap: 10px; min-height: 40px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .csuk-fej > div { flex: 1; min-width: 0; }
+  .csuk-fej .elem-sor, .csuk-fej .elem-info { margin-bottom: 0; }
+  .csuk-nyil { flex-shrink: 0; font-size: 22px; line-height: 1; color: var(--szoveg-halvany); transform: rotate(90deg); }
+  .csuk-nyil.nyitva { transform: rotate(-90deg); }
+  .csuk-gombok { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
 
   /* ── MODAL ── */
   .modal-hatter { position: fixed; inset: 0; background: rgba(27,46,34,0.45); z-index: 400; display: flex; align-items: flex-start; justify-content: center; padding: 30px 14px; overflow-y: auto; }
@@ -915,6 +921,7 @@
   window.ugrik = (oldal, id) => {
     keresesek[oldal] = '';
     if (oldal === 'feladatok') feladatNezet = 'aktiv';
+    if (oldal === 'ontozes') ontKinyit(id, ...(adat.kertek.find(k => k.id === id)?.vezerlok || []).filter(v => (v.zonak || []).some(z => z.hibas)).map(v => v.id));
     if (oldal === 'notesz') noteszKat = '';
     if (oldal === 'penzugyek') penzSzuro = id === 'leadatlan' ? 'leadatlan' : 'osszes';
     if (oldal === 'igenyek') { igenyNezet = 'nyitott'; igenyKertSzuro = ''; }
@@ -1372,54 +1379,93 @@
     return hn >= '11-30' || hn <= '03-15';
   }
 
+  // Összecsukható kertek és vezérlők: a nyitottak id-i (csak ezen az eszközön jegyezzük meg, nem kerül a felhőbe)
+  let ontNyitva = new Set();
+  try { ontNyitva = new Set(JSON.parse(localStorage.getItem('mv2-ontozes-nyitva') || '[]')); } catch (e) { /* alap: minden csukva */ }
+  const ontNyitvaMent = () => { try { localStorage.setItem('mv2-ontozes-nyitva', JSON.stringify([...ontNyitva])); } catch (e) { /* nem baj */ } };
+  const ontKinyit = (...idk) => { idk.forEach(id => ontNyitva.add(id)); ontNyitvaMent(); };
+  window.ontValt = (id) => {
+    if (!ontNyitva.delete(id)) ontNyitva.add(id);
+    ontNyitvaMent();
+    oldalRajzol();
+  };
+  window.ontMind = (nyit) => {
+    ontNyitva = new Set(nyit ? adat.kertek.flatMap(k => [k.id, ...(k.vezerlok || []).map(v => v.id)]) : []);
+    ontNyitvaMent();
+    oldalRajzol();
+  };
+
   window.OLDALAK.ontozes = (elem) => {
+    const keres = !!(keresesek.ontozes || '').trim();   // keresés közben a talált kertek nyitva vannak
     const kertek = [...adat.kertek].sort((a, b) => a.nev.localeCompare(b.nev, 'hu'));
     const osszHibas = kertek.reduce((s, k) => s + hibasZonak(k).length, 0);
     const szurt = kertek.filter(k => illik('ontozes', k.nev, ...(k.vezerlok || []).map(v => v.nev)));
     elem.innerHTML = `
       <div class="oldal-fej">
         <h1 class="oldal-cim">💧 Öntözés ${osszHibas ? `<span class="tag tag-piros">⚠️ ${osszHibas} hibás zóna</span>` : ''}</h1>
+        ${kertek.length ? `<div class="elem-gombok">
+          <button class="gomb gomb-masodlagos gomb-kis" onclick="ontMind(true)">Mindet kinyit</button>
+          <button class="gomb gomb-masodlagos gomb-kis" onclick="ontMind(false)">Mindet becsuk</button>
+        </div>` : ''}
       </div>
       ${oentozesiSzunet() && osszHibas ? `<div class="kartya elem-info" style="margin-bottom:14px">❄️ Téli szünet (nov. 30. – márc. 15.): a hibás zónák most nem jelennek meg az Irányítóközpontban. Márc. 16-tól újra szólnak.</div>` : ''}
       ${kertek.length > 5 ? kereso('ontozes', 'Keresés kert vagy vezérlő alapján') : ''}
       ${kertek.length === 0 ? `<div class="kartya ures"><div class="ures-ikon">💧</div>Előbb vegyél fel egy kertet a Kertek menüben.</div>` : ''}
-      ${szurt.map(k => `
+      ${szurt.map(k => {
+        const vezerlok = k.vezerlok || [];
+        const kHibas = hibasZonak(k).length;
+        const kZona = vezerlok.reduce((n, v) => n + (v.zonak || []).length, 0);
+        const kNyitva = keres || ontNyitva.has(k.id);
+        return `
         <div class="kartya" id="elem-${k.id}">
-          <div class="elem-sor" style="justify-content:space-between">
-            <span class="elem-nev">🌳 ${esc(k.nev)}</span>
-            <button class="gomb gomb-masodlagos gomb-kis" onclick="vezerloModal('${k.id}')">＋ Vezérlő</button>
+          <div class="csuk-fej" ${keres ? 'style="cursor:default"' : `onclick="ontValt('${k.id}')"`}>
+            <div>
+              <div class="elem-sor">
+                <span class="elem-nev">🌳 ${esc(k.nev)}</span>
+                ${kHibas ? `<span class="tag tag-piros">⚠️ ${kHibas} hibás</span>` : ''}
+              </div>
+              <div class="elem-info">${vezerlok.length ? `${vezerlok.length} vezérlő · ${kZona} zóna` : 'Nincs még vezérlő'}</div>
+            </div>
+            ${keres ? '' : `<span class="csuk-nyil ${kNyitva ? 'nyitva' : ''}">›</span>`}
           </div>
-          ${(k.vezerlok || []).length === 0 ? '<div class="elem-info">Nincs még vezérlő ebben a kertben.</div>' : ''}
-          ${(k.vezerlok || []).map(v => {
+          ${!kNyitva ? '' : `
+          ${vezerlok.map(v => {
             const hibas = (v.zonak || []).filter(z => z.hibas).length;
             const zonak = [...(v.zonak || [])].sort((a, b) => (a.szam ?? 999) - (b.szam ?? 999));
+            const vNyitva = ontNyitva.has(v.id);
             return `
             <div class="vezerlo ${hibas ? 'hibas' : ''}">
-              <div class="elem-sor" style="justify-content:space-between">
-                <div class="elem-sor" style="margin:0">
-                  <b>⚙️ ${esc(v.nev || v.tipus || 'Vezérlő')}</b>
-                  ${v.tipus && v.nev ? `<span class="elem-info" style="margin:0">${esc(v.tipus)}</span>` : ''}
-                  ${hibas ? `<span class="tag tag-piros">⚠️ ${hibas} hibás</span>` : '<span class="tag tag-zold">✅ OK</span>'}
+              <div class="csuk-fej" onclick="ontValt('${v.id}')">
+                <div>
+                  <div class="elem-sor">
+                    <b>⚙️ ${esc(v.nev || v.tipus || 'Vezérlő')}</b>
+                    ${v.tipus && v.nev ? `<span class="elem-info">${esc(v.tipus)}</span>` : ''}
+                    ${hibas ? `<span class="tag tag-piros">⚠️ ${hibas} hibás</span>` : '<span class="tag tag-zold">✅ OK</span>'}
+                  </div>
+                  <div class="elem-info">
+                    ${zonak.length} zóna · 🕐 Indul: ${esc(v.indulas) || '–'} · ⏱ ${percOraPerc(v.ossz_perc)} · 🏁 Vége: ${vegeSzamol(v.indulas, v.ossz_perc)}
+                  </div>
                 </div>
-                <div class="elem-gombok">
-                  <button class="gomb gomb-masodlagos gomb-kis" onclick="zonaModal('${k.id}','${v.id}')">＋ Zóna</button>
-                  <button class="gomb gomb-masodlagos gomb-kis" onclick="vezerloModal('${k.id}','${v.id}')">✏️</button>
-                  <button class="gomb gomb-veszelyes gomb-kis" onclick="vezerloTorol('${k.id}','${v.id}')">🗑️</button>
-                </div>
+                <span class="csuk-nyil ${vNyitva ? 'nyitva' : ''}">›</span>
               </div>
-              <div class="elem-info">
-                🕐 Indul: ${esc(v.indulas) || '–'} · ⏱ ${percOraPerc(v.ossz_perc)} · 🏁 Vége: ${vegeSzamol(v.indulas, v.ossz_perc)}
-              </div>
-              ${v.megjegyzes ? `<div class="elem-info">📝 ${esc(v.megjegyzes)}</div>` : ''}
+              ${!vNyitva ? '' : `
+              ${v.megjegyzes ? `<div class="elem-info" style="margin-top:6px">📝 ${esc(v.megjegyzes)}</div>` : ''}
               ${zonak.length ? `<div class="zona-lista">${zonak.map(z => `
                 <div class="zona ${z.hibas ? 'hibas' : ''}" onclick="zonaModal('${k.id}','${v.id}','${z.id}')">
                   <span class="zona-szam">${z.szam ?? '–'}.</span>
                   <span class="zona-nev">${esc(z.nev) || 'Zóna'}${z.tipus ? ` <small style="opacity:.7">· ${esc(z.tipus)}</small>` : ''}${z.megjegyzes ? ` <small style="opacity:.7">· ${esc(z.megjegyzes)}</small>` : ''}</span>
                   <span>${z.perc ? z.perc + ' p' : ''} ${z.hibas ? '⚠️' : ''}</span>
                 </div>`).join('')}</div>` : ''}
+              <div class="csuk-gombok">
+                <button class="gomb gomb-masodlagos gomb-kis" onclick="zonaModal('${k.id}','${v.id}')">＋ Zóna</button>
+                <button class="gomb gomb-masodlagos gomb-kis" onclick="vezerloModal('${k.id}','${v.id}')">✏️ Vezérlő</button>
+                <button class="gomb gomb-veszelyes gomb-kis" style="margin-left:auto" onclick="vezerloTorol('${k.id}','${v.id}')">🗑️</button>
+              </div>`}
             </div>`;
           }).join('')}
-        </div>`).join('')}
+          <div class="csuk-gombok"><button class="gomb gomb-masodlagos gomb-kis" onclick="vezerloModal('${k.id}')">＋ Vezérlő</button></div>`}
+        </div>`;
+      }).join('')}
       ${kertek.length && !szurt.length ? `<div class="kartya ures">Nincs találat.</div>` : ''}`;
   };
 
@@ -1461,8 +1507,11 @@
         regiKert.vezerlok = regiKert.vezerlok.filter(x => x.id !== vId);
         ujKert.vezerlok.push(v);
       }
+      ontKinyit(ujKert.id);
     } else {
-      ujKert.vezerlok.push({ id: uid(), zonak: [], ...uj });
+      const ujV = { id: uid(), zonak: [], ...uj };
+      ujKert.vezerlok.push(ujV);
+      ontKinyit(ujKert.id, ujV.id);   // az új vezérlő nyitva marad, hogy rögtön jöhessenek a zónák
     }
     modalZar();
     valtozott('✅ Vezérlő mentve');
