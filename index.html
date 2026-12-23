@@ -402,6 +402,34 @@
     .mentes-allapot { display: none; }
   }
 
+  /* ── ZÖLD AUDIT ── */
+  .pont-gombok.za-gombok { grid-template-columns: repeat(6, 1fr); }
+  .za-gombok .pont-gomb { justify-content: center; min-height: 46px; font-weight: 700; }
+  .pont-gomb.z1, .pont-gomb.z2 { border-color: var(--piros); background: var(--piros-halvany); color: var(--piros); }
+  .pont-gomb.z3 { border-color: #f9a825; background: #fff8e1; color: #b34700; }
+  .pont-gomb.z4, .pont-gomb.z5 { border-color: var(--zold-accent); background: var(--zold-halvany); color: var(--zold); }
+  .pont-gomb.zna { border-color: var(--szurke); background: var(--szurke-halvany); color: var(--szoveg); }
+  .za-gombok .pont-gomb:last-child { font-size: 14px; }
+  .za-cim { display: flex; align-items: center; }
+  .za-cim small { font-weight: 500; font-size: 12px; color: var(--szoveg-halvany); }
+  .za-leiras { font-size: 13px; line-height: 1.5; color: var(--szoveg-halvany); margin: 0 0 8px; }
+  .za-kihagy, .za-prio { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .za-kihagy button, .za-prio button { border: 1.5px solid var(--nap-sotet); background: var(--feher); color: var(--szoveg); border-radius: 18px; padding: 8px 12px; font-family: inherit; font-size: 13px; cursor: pointer; }
+  .za-kihagy button.aktiv, .za-prio button.aktiv { background: var(--zold); border-color: var(--zold); color: white; }
+  .za-reszlet { margin-top: 8px; }
+  .za-reszlet textarea { width: 100%; padding: 10px 12px; margin-bottom: 6px; border: 1.5px solid var(--nap-sotet); border-radius: 10px; font-size: 16px; font-family: inherit; background: var(--feher); color: var(--szoveg); resize: vertical; }
+  .za-prio { margin: 2px 0 0; }
+  .za-veszely { background: var(--piros-halvany); color: var(--piros); border-radius: 8px; padding: 8px 10px; font-size: 14px; font-weight: 600; }
+  .za-vazlat { display: flex; align-items: center; gap: 8px; }
+  .za-teendo { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--nap-sotet); font-size: 14px; line-height: 1.5; }
+  .za-teendo.kesz { opacity: 0.6; }
+  .za-pipa { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--zold-accent); background: var(--feher); color: var(--zold); font-size: 16px; font-weight: 700; cursor: pointer; }
+  .za-teendo.kesz .za-pipa { background: var(--zold); color: white; }
+  .za-p { display: inline-block; width: 22px; text-align: center; border-radius: 6px; color: white; }
+  .za-pA { background: #c62828; } .za-pB { background: #c75b00; } .za-pC { background: #607d72; }
+  .za-elonezet canvas { display: block; width: 100%; height: auto; margin-bottom: 10px; border: 1px solid var(--nap-sotet); }
+  .za-kell:disabled { opacity: 0.45; }
+
   /* ── AUDITOK ── */
   .tag-kek { background: #e3f2fd; color: #1565c0; }
   .feladat.ellenorzes .pipa-gomb { border-color: #64b5f6; }
@@ -938,7 +966,7 @@
       oldal: 'penzugyek', id: 'leadatlan'
     });
     // 📋 Auditok
-    lista.push(...auditFigyelmeztetesek());
+    lista.push(...auditFigyelmeztetesek(), ...zaFigyelmeztetesek());
     // 📦 Adatméret (évenkénti dokumentumoknál ez gyakorlatilag soha nem telik meg)
     if (adatMeretSzazalek() > 70) lista.push({ szint: 2, ikon: '📦', cim: 'Sok adat egy dokumentumban', szoveg: `A legnagyobb adatdoboz ${Math.round(adatMeretSzazalek())}%-on áll – szólj Claude-nak`, oldal: 'iranyito', id: '' });
     return lista.sort((a, b) => a.szint - b.szint || a.cim.localeCompare(b.cim, 'hu'));
@@ -952,7 +980,7 @@
     if (oldal === 'notesz') noteszKat = '';
     if (oldal === 'penzugyek') penzSzuro = id === 'leadatlan' ? 'leadatlan' : 'osszes';
     if (oldal === 'igenyek') { igenyNezet = 'nyitott'; igenyKertSzuro = ''; }
-    if (oldal === 'auditok') auditFul = id === 'telephely' ? 'telephely' : adat.autok.some(a => a.id === id) ? 'auto' : 'kert';
+    if (oldal === 'auditok') auditFul = id.startsWith('zold-') ? 'zold' : id === 'telephely' ? 'telephely' : adat.autok.some(a => a.id === id) ? 'auto' : 'kert';
     oldalValt(oldal);
     setTimeout(() => {
       const el = document.getElementById('elem-' + id);
@@ -3075,7 +3103,7 @@
 
   const auditCelNev = (a) => {
     if (a.tipus === 'telephely') return 'Telephely';
-    if (a.tipus === 'kert') return adat.kertek.find(k => k.id === a.cel_id)?.nev || '(törölt kert)';
+    if (a.tipus === 'kert' || a.tipus === 'zold') return adat.kertek.find(k => k.id === a.cel_id)?.nev || '(törölt kert)';
     const x = adat.autok.find(k => k.id === a.cel_id);
     return x ? x.nev + (x.rendszam ? ` (${x.rendszam})` : '') : '(törölt autó)';
   };
@@ -3122,13 +3150,14 @@
     elem.innerHTML = `
       <div class="oldal-fej">
         <h1 class="oldal-cim">📋 Auditok</h1>
-        ${auditFul !== 'sablon' ? `<button class="gomb gomb-zold" onclick="auditModal('${auditFul}')">＋ Új ${AUDIT_TIPUSOK[auditFul].cimke.toLowerCase()}</button>` : ''}
+        ${auditFul === 'zold' ? '<button class="gomb gomb-zold" onclick="zaModal()">＋ Új zöld audit</button>' : auditFul !== 'sablon' ? `<button class="gomb gomb-zold" onclick="auditModal('${auditFul}')">＋ Új ${AUDIT_TIPUSOK[auditFul].cimke.toLowerCase()}</button>` : ''}
       </div>
       <div class="fulek">
         ${Object.entries(AUDIT_TIPUSOK).map(([t, x]) => `<button class="ful ${auditFul === t ? 'aktiv' : ''}" onclick="auditFulValt('${t}')">${x.ikon} ${x.nev} <span class="tag tag-szurke">${db(t)}</span></button>`).join('')}
+        <button class="ful ${auditFul === 'zold' ? 'aktiv' : ''}" onclick="auditFulValt('zold')">🌿 Zöld <span class="tag tag-szurke">${db('zold')}</span></button>
         <button class="ful ${auditFul === 'sablon' ? 'aktiv' : ''}" onclick="auditFulValt('sablon')">⚙️ Sablonok</button>
       </div>
-      ${auditFul === 'sablon' ? sablonOldal() : auditCelLista(auditFul)}`;
+      ${auditFul === 'sablon' ? sablonOldal() : auditFul === 'zold' ? zaLista() : auditCelLista(auditFul)}`;
   };
   window.auditFulValt = (t) => { auditFul = t; oldalRajzol(); };
   window.auditOsszes = (kulcs) => { auditNyitott[kulcs] = !auditNyitott[kulcs]; oldalRajzol(); };
@@ -3329,6 +3358,7 @@
   window.auditReszletek = (id) => {
     const a = adat.auditok.find(x => x.id === id);
     if (!a) return;
+    if (a.tipus === 'zold') return zaReszletek(a);
     const tx = AUDIT_TIPUSOK[a.tipus];
     const felelos = dolgozoNevek(a.felelosok);
     const feladatai = adat.feladatok.filter(f => f.audit_id === a.id);
@@ -3505,6 +3535,460 @@
         if (utolso.zoldhulladek >= h.h2) lista.push({ szint: 1, ikon: '🌿', cim: 'Zöldhulladék elszállítása SÜRGŐS', szoveg: `Telítettség: ${utolso.zoldhulladek}% (${datumFmt(utolso.datum)})`, ...hova });
         else if (utolso.zoldhulladek >= h.h1) lista.push({ szint: 2, ikon: '🌿', cim: 'Zöldhulladék elszállítása esedékes', szoveg: `Telítettség: ${utolso.zoldhulladek}% (${datumFmt(utolso.datum)})`, ...hova });
       }
+    });
+    return lista;
+  }
+
+  // ════════════════════════════════════════════
+  //  🌿 ZÖLD AUDIT – a kert ÁLLAPOTA (kb. negyedévente)
+  //  1–5 pont, súlyozott 0–100-as eredmény. Ami nincs a kertben vagy most nem látszik,
+  //  kiesik, és a többi témakör súlya arányosan nő – így pl. öntözés nélkül is értékelhető.
+  // ════════════════════════════════════════════
+  const ZA_ESEDEKES_NAP = 100;
+  const ZA_PISZKOZAT = 'mv2-zold-piszkozat';
+  // biztonsag: ezek 1–2 pontnál automatikusan A prioritást és piros jelzést kapnak
+  const ZA_SABLON = [
+    { nev: 'Öntözés', ikon: '💧', suly: 18, pontok: ['Vezérlő, szenzorok', 'Zónák, nyomás, egyenletesség', 'Szivárgás, szórófejek', 'Túlöntözés, burkolatra szórás'],
+      l1: 'nem működik vagy folyik', l3: 'működik, de egyenetlen vagy pazarló', l5: 'hibátlan, évszakhoz állítva' },
+    { nev: 'Fű', ikon: '🌱', suly: 12, pontok: ['Sűrűség, kopasz foltok', 'Szín, vitalitás', 'Gyom, moha', 'Tömörödés, vízállás'],
+      l1: 'nagy kopasz foltok, sok gyom', l3: 'foltos, de javítható', l5: 'sűrű, egyenletes, üde' },
+    { nev: 'Talajtakarók', ikon: '🍀', suly: 8, pontok: ['Záródás, hiányok', 'Vitalitás', 'Gyomosodás'],
+      l1: 'a fele hiányzik', l3: 'kisebb hiányok', l5: 'teljesen zárt' },
+    { nev: 'Évelők', ikon: '🌸', suly: 8, pontok: ['Egészség, vitalitás', 'Helyhez illő faj', 'Díszérték, hiányok'],
+      l1: 'pusztul vagy rossz helyen van', l3: 'vegyes, pótolni kell', l5: 'egészséges, mutatós' },
+    { nev: 'Cserjék', ikon: '🌿', suly: 10, pontok: ['Vitalitás', 'Forma, sűrűség', 'Helyhez illő telepítés'],
+      l1: 'száradó, felkopaszodott', l3: 'ifjításra szorul', l5: 'tömör, szép formájú' },
+    { nev: 'Fák', ikon: '🌳', suly: 14, pontok: ['Korona állapota', 'Törzs, gyökérnyak', 'Gyökérzóna, termőhely', 'Balesetveszély'], biztonsag: 3,
+      l1: 'veszélyes vagy pusztuló', l3: 'száraz ágak, kisebb sérülések', l5: 'egészséges, stabil' },
+    { nev: 'Növény-egészség', ikon: '🐛', suly: 10, pontok: ['Kártevők', 'Betegségek', 'Fertőzött részek eltávolítása'],
+      l1: 'terjedő fertőzés', l3: 'néhány góc', l5: 'nincs látható tünet' },
+    { nev: 'Talaj, tápanyag', ikon: '🟤', suly: 10, pontok: ['Hiánytünetek', 'Talajszerkezet', 'Mulcs, szerves anyag'],
+      l1: 'sárguló növények, kemény, csupasz talaj', l3: 'helyenként gyenge', l5: 'laza, takart talaj, nincs tünet' },
+    { nev: 'Bútorok, berendezések', ikon: '🪑', suly: 10, pontok: ['Szerkezet, biztonság', 'Külső, tisztaság', 'Összhang a környezettel'], biztonsag: 0,
+      l1: 'törött vagy balesetveszélyes', l3: 'kopott, de használható', l5: 'ép és ápolt' }
+  ];
+  const ZA_KIHAGY = { nincs: 'Nincs a kertben', most: 'Most nem értékelhető' };
+  const ZA_PRIO = { A: { szoveg: 'sürgős, 30 nap', nap: 30 }, B: { szoveg: '90 napon belül', nap: 90 }, C: { szoveg: 'ráér, tervezhető', nap: null } };
+
+  // ── Számítás ──
+  const zaPontozott = (t) => t.kihagy ? [] : t.pontok.filter(p => typeof p.ertek === 'number');
+  const zaAtlag = (t) => { const p = zaPontozott(t); return p.length ? p.reduce((s, x) => s + x.ertek, 0) / p.length : null; };
+  // 0–100: csupa 1-es = 0, csupa 5-ös = 100. Csak az értékelt témakörök súlya számít.
+  const zaPont = (temak, csak = null) => {
+    let sum = 0, suly = 0;
+    temak.forEach(t => {
+      const a = zaAtlag(t);
+      if (a == null || (csak && !csak.has(t.nev))) return;
+      sum += t.suly * (a - 1) / 4; suly += t.suly;
+    });
+    return suly ? sum / suly * 100 : null;
+  };
+  const zaSulyok = (temak) => temak.reduce((s, t) => s + (zaAtlag(t) == null ? 0 : t.suly), 0);
+  // Két audit különbsége, csak a mindkettőben értékelt témakörökön (hogy pl. a téli öntözés ne torzítson)
+  const zaValtozas = (uj, regi) => {
+    const van = new Set(regi.temak.filter(t => zaAtlag(t) != null).map(t => t.nev));
+    const kozos = new Set(uj.temak.filter(t => zaAtlag(t) != null && van.has(t.nev)).map(t => t.nev));
+    return kozos.size ? { kulonbseg: Math.round(zaPont(uj.temak, kozos)) - Math.round(zaPont(regi.temak, kozos)), kozos: kozos.size } : null;
+  };
+  const zaMinosites = (p) => p >= 85 ? 'Kiváló' : p >= 65 ? 'Jó' : p >= 40 ? 'Közepes' : p >= 15 ? 'Gyenge' : 'Kritikus';
+  const zaSzin = (p) => p == null ? '#78909c' : p >= 65 ? '#1f7a53' : p >= 40 ? '#c75b00' : '#c62828';
+  const zaVeszely = (t, i) => t.biztonsag === i;
+  // Teendők: minden pont, aminek prioritása van (A → B → C)
+  const zaTeendok = (a) => a.temak.flatMap((t, ti) => t.kihagy ? [] : t.pontok.map((p, pi) => ({ t, p, ti, pi, veszely: zaVeszely(t, pi) && p.ertek <= 2 })))
+    .filter(x => x.p.prio)
+    .sort((x, y) => x.p.prio.localeCompare(y.p.prio) || y.veszely - x.veszely || x.p.ertek - y.p.ertek);
+  const zaHatarido = (a, p) => ZA_PRIO[p.prio].nap ? datumPlusz(a.datum, ZA_PRIO[p.prio].nap) : '';
+  const zaElozo = (a) => celAuditjai('zold', a.cel_id).filter(x => x.id !== a.id && (x.datum < a.datum || (x.datum === a.datum && (x.letrehozva || '') < (a.letrehozva || '')))).pop();
+  const zaTavalyi = (a) => {
+    const elozo = zaElozo(a);
+    return celAuditjai('zold', a.cel_id).filter(x => x.id !== elozo?.id && Math.abs(napokKozott(x.datum, a.datum) - 365) <= 45)
+      .sort((x, y) => Math.abs(napokKozott(x.datum, a.datum) - 365) - Math.abs(napokKozott(y.datum, a.datum) - 365))[0];
+  };
+  const zaElojel = (n) => (n > 0 ? '+' : n < 0 ? '−' : '±') + Math.abs(n);
+  const zaValtozasJel = (a, regi) => {
+    const v = regi && zaValtozas(a, regi);
+    return v ? `<span class="tag ${v.kulonbseg > 2 ? 'tag-zold' : v.kulonbseg < -2 ? 'tag-piros' : 'tag-szurke'}">${v.kulonbseg > 2 ? '📈' : v.kulonbseg < -2 ? '📉' : '➡️'} ${zaElojel(v.kulonbseg)} pont</span>` : '';
+  };
+  const zaPontJel = (a) => { const p = Math.round(a.pontszam); return `<span class="atlag" style="color:${zaSzin(p)}">${p} / 100 · ${zaMinosites(p)}</span>`; };
+
+  // ── Lista (Auditok → 🌿 Zöld fül) ──
+  const zaLista = () => {
+    const v = zaPiszkozat();
+    const vazlat = v ? `<div class="kartya za-vazlat"><div style="flex:1;min-width:0"><b>📝 Félbehagyott zöld audit</b><div class="elem-info" style="margin:2px 0 0">${esc(adat.kertek.find(k => k.id === v.cel_id)?.nev || 'nincs kert kiválasztva')} · ${datumFmt(v.datum)}</div></div>
+      <button class="gomb gomb-masodlagos gomb-kis" onclick="zaPiszkozatEldob()">🗑️</button><button class="gomb gomb-zold gomb-kis" onclick="zaFolytat()">Folytatás</button></div>` : '';
+    if (!adat.kertek.length) return vazlat + '<div class="kartya ures"><div class="ures-ikon">🌿</div>Még nincs kert felvéve.</div>';
+    return vazlat + [...adat.kertek].sort((a, b) => a.nev.localeCompare(b.nev, 'hu')).map(k => {
+      const lista = celAuditjai('zold', k.id), utolso = lista[lista.length - 1];
+      const nap = utolso ? napokKozott(utolso.datum) : 0;
+      return `<div class="kartya" id="elem-zold-${k.id}">
+        <div class="elem-sor" style="justify-content:space-between;align-items:flex-start">
+          <div style="flex:1;min-width:0">
+            <div class="elem-sor" style="margin-bottom:2px"><span class="elem-nev">${esc(k.nev)}</span>
+              ${utolso ? zaPontJel(utolso) + zaValtozasJel(utolso, zaElozo(utolso)) : '<span class="tag tag-szurke">Még nincs zöld audit</span>'}</div>
+            ${utolso ? `<div class="elem-info" style="margin:2px 0">📅 Utolsó: ${datumFmt(utolso.datum)} (${nap === 0 ? 'ma' : nap + ' napja'})${nap > ZA_ESEDEKES_NAP ? ' · <span style="color:var(--narancs);font-weight:600">esedékes</span>' : ''}</div>` : ''}
+          </div>
+          <button class="gomb gomb-masodlagos gomb-kis" onclick="zaModal('${k.id}')">＋ Audit</button>
+        </div>
+        ${[...lista].reverse().map(a => {
+          const t = zaTeendok(a), nyitott = t.filter(x => !x.p.kesz).length;
+          return `<div class="audit-sor" onclick="auditReszletek('${a.id}')"><div style="flex:1;min-width:0">
+            <div style="font-weight:600">${datumFmt(a.datum)} ${zaPontJel(a)}</div>
+            <div class="elem-info" style="margin:0">${t.some(x => x.veszely && !x.p.kesz) ? '⚠️ balesetveszély · ' : ''}${t.length ? `${t.length} teendő, ebből ${nyitott} nyitott` : 'nincs teendő'}</div>
+          </div><span class="figy-nyil">›</span></div>`;
+        }).join('')}
+      </div>`;
+    }).join('');
+  };
+
+  // ── Kitöltés ──
+  let za = null;   // a nyitott űrlap állapota (gépelés közben is mentődik piszkozatba, ezen az eszközön)
+  const zaPiszkozat = () => { try { return JSON.parse(localStorage.getItem(ZA_PISZKOZAT)); } catch { return null; } };
+  const zaPiszkozatMent = () => { if (za && !za.id) try { localStorage.setItem(ZA_PISZKOZAT, JSON.stringify(za)); } catch { /* tele a tár */ } };
+  const zaPiszkozatTorol = () => { try { localStorage.removeItem(ZA_PISZKOZAT); } catch { /* nem baj */ } };
+  window.zaPiszkozatEldob = () => { if (confirm('Eldobod a félbehagyott zöld auditot?')) { zaPiszkozatTorol(); oldalRajzol(); } };
+  window.zaFolytat = () => { za = zaPiszkozat(); if (za) zaUrlap(); };
+
+  // Ami legutóbb nem volt a kertben (pl. nincs öntözőrendszer), az most is „Nincs a kertben” – egy koppintással visszavehető
+  const zaAlapKihagy = () => {
+    const elozo = za.cel_id ? celAuditjai('zold', za.cel_id).pop() : null;
+    za.temak.forEach(t => {
+      if (t.pontok.some(p => p.ertek !== null) || t.kihagy === 'most') return;
+      t.kihagy = elozo?.temak.find(x => x.nev === t.nev)?.kihagy === 'nincs' ? 'nincs' : '';
+    });
+  };
+
+  window.zaModal = (celId = '', id = '') => {
+    if (!adat.kertek.length) return ertesit('❌ Előbb vegyél fel egy kertet!', true);
+    const a = adat.auditok.find(x => x.id === id);
+    if (a) za = JSON.parse(JSON.stringify(a));
+    else {
+      if (zaPiszkozat() && !confirm('Van egy félbehagyott zöld audit.\n\nOK = eldobom, és újat kezdek\nMégse = megtartom')) return;
+      const auditor = [...(adat.auditok || [])].filter(x => x.tipus === 'zold').sort((x, y) => x.datum.localeCompare(y.datum)).pop()?.auditor || '';
+      za = { tipus: 'zold', cel_id: celId, datum: maiDatum(), auditor, megjegyzes: '', belso: '', fotok: false,
+        temak: ZA_SABLON.map(t => ({ nev: t.nev, suly: t.suly, ...(t.biztonsag != null ? { biztonsag: t.biztonsag } : {}), kihagy: '', pontok: t.pontok.map(nev => ({ nev, ertek: null })) })) };
+      zaAlapKihagy();
+      zaPiszkozatTorol();
+    }
+    zaUrlap();
+  };
+
+  const zaPontHtml = (ti, pi) => {
+    const t = za.temak[ti], p = t.pontok[pi], ell = zaVeszely(t, pi) && p.ertek <= 2 && p.ertek !== null;
+    const reszlet = typeof p.ertek === 'number' && p.ertek <= 3;
+    const prio = zaPrio(t, pi);
+    return `<div class="pont-nev">${zaVeszely(t, pi) ? '⚠️ ' : ''}${esc(p.nev)}</div>
+      <div class="pont-gombok za-gombok">${[1, 2, 3, 4, 5, 'na'].map(v => `<button type="button" class="pont-gomb ${p.ertek === v ? 'z' + v : ''}" onclick="zaErtek(${ti},${pi},'${v}')">${v === 'na' ? 'n/a' : v}</button>`).join('')}</div>
+      ${reszlet ? `<div class="za-reszlet">
+        <textarea rows="2" placeholder="Megállapítás${p.ertek <= 2 ? ' *' : ' (nem kötelező)'}" oninput="zaSzoveg(${ti},${pi},'megall',this.value)">${esc(p.megall)}</textarea>
+        <textarea rows="2" placeholder="Javaslat${p.ertek <= 2 ? ' *' : ' (nem kötelező)'}" oninput="zaSzoveg(${ti},${pi},'javaslat',this.value)">${esc(p.javaslat)}</textarea>
+        <textarea rows="1" placeholder="🔒 Belső megjegyzés" oninput="zaSzoveg(${ti},${pi},'belso',this.value)">${esc(p.belso)}</textarea>
+        ${ell ? '<div class="za-veszely">⚠️ Balesetveszély → automatikusan A prioritás</div>'
+          : `<div class="za-prio">${Object.entries(ZA_PRIO).map(([k, x]) => `<button type="button" class="${prio === k ? 'aktiv' : ''}" onclick="zaPrioValt(${ti},${pi},'${k}')"><b>${k}</b> ${x.szoveg}</button>`).join('')}</div>`}
+      </div>` : ''}`;
+  };
+  // A választott, vagy a pontból adódó prioritás (1 → A, 2 → B, 3 → C, ha írtál hozzá valamit)
+  const zaPrio = (t, pi) => {
+    const p = t.pontok[pi];
+    if (typeof p.ertek !== 'number' || p.ertek > 3) return '';
+    if (zaVeszely(t, pi) && p.ertek <= 2) return 'A';
+    if (p.valasztott) return p.valasztott;
+    return p.ertek === 1 ? 'A' : p.ertek === 2 ? 'B' : (p.megall?.trim() || p.javaslat?.trim()) ? 'C' : '';
+  };
+  const zaTemaHtml = (ti) => {
+    const t = za.temak[ti], s = ZA_SABLON.find(x => x.nev === t.nev), a = zaAtlag(t);
+    return `<div class="temakor-cim za-cim"><span style="flex:1">${s?.ikon || '🌿'} ${esc(t.nev)} <small>${t.suly} súly</small></span><span id="za-atl-${ti}">${a == null ? '' : a.toFixed(1).replace('.', ',')}</span></div>
+      <div class="za-kihagy">${Object.entries(ZA_KIHAGY).map(([k, x]) => `<button type="button" class="${t.kihagy === k ? 'aktiv' : ''}" onclick="zaKihagy(${ti},'${k}')">${x}</button>`).join('')}</div>
+      ${t.kihagy ? '<div class="elem-info">Kimarad a számításból, nem rontja az eredményt.</div>' : `
+      ${s ? `<div class="za-leiras"><b>1</b> ${s.l1} · <b>3</b> ${s.l3} · <b>5</b> ${s.l5}</div>` : ''}
+      ${t.pontok.map((p, pi) => `<div class="pont-sor" id="zp-${ti}-${pi}">${zaPontHtml(ti, pi)}</div>`).join('')}`}`;
+  };
+  const zaHaladas = () => {
+    const mind = za.temak.filter(t => !t.kihagy).flatMap(t => t.pontok), kesz = mind.filter(p => p.ertek !== null).length;
+    const p = zaPont(za.temak);
+    return `<div class="elem-sor" style="justify-content:space-between;margin:0"><b>${kesz === mind.length ? '✅' : '📝'} ${kesz} / ${mind.length} kitöltve</b>
+      <b style="color:${zaSzin(p)}">${p == null ? '–' : Math.round(p)} / 100</b></div>
+      <div class="haladas"><div style="width:${mind.length ? kesz / mind.length * 100 : 0}%"></div></div>`;
+  };
+  const zaFrissit = () => { document.getElementById('a-haladas').innerHTML = zaHaladas(); zaPiszkozatMent(); };
+
+  function zaUrlap() {
+    modalNyit(`🌿 ${za.id ? 'Zöld audit szerkesztése' : 'Új zöld audit'}`, `
+      <div class="form-sor">
+        ${mezo('Kert *', `<select onchange="zaMezo('cel_id',this.value)">${!za.cel_id ? '<option value="">Válassz…</option>' : ''}${[...adat.kertek].sort((x, y) => x.nev.localeCompare(y.nev, 'hu')).map(k => `<option value="${k.id}" ${k.id === za.cel_id ? 'selected' : ''}>${esc(k.nev)}</option>`).join('')}</select>`)}
+        ${mezo('Dátum', `<input type="date" value="${esc(za.datum)}" onchange="zaMezo('datum',this.value)">`)}
+      </div>
+      ${mezo('Auditot végezte', `<input value="${esc(za.auditor)}" placeholder="Név (a riportra kerül)" oninput="zaMezo('auditor',this.value)">`)}
+      <div class="audit-haladas" id="a-haladas">${zaHaladas()}</div>
+      ${za.temak.map((t, ti) => `<div id="zt-${ti}">${zaTemaHtml(ti)}</div>`).join('')}
+      <div class="temakor-cim">📝 Összegzés</div>
+      ${mezo('Összefoglaló (a riport elejére kerül)', `<textarea rows="3" oninput="zaMezo('megjegyzes',this.value)">${esc(za.megjegyzes)}</textarea>`)}
+      ${mezo('🔒 Belső megjegyzés', `<textarea rows="2" oninput="zaMezo('belso',this.value)">${esc(za.belso)}</textarea>`)}
+      <label class="jelolo"><input type="checkbox" ${za.fotok ? 'checked' : ''} onchange="zaMezo('fotok',this.checked)"> 📷 A fotókat külön csatolom (a riport jelzi)</label>
+    `, `<button class="gomb gomb-masodlagos" onclick="zaBezar()">Bezárás</button><button class="gomb gomb-zold" onclick="zaMent()">💾 Audit mentése</button>`);
+    document.querySelector('#modalok .modal')?.classList.add('modal-szeles');
+  }
+  window.zaBezar = () => { modalZar(); oldalRajzol(); };
+  window.zaMezo = (m, v) => {
+    za[m] = v;
+    if (m === 'cel_id' && !za.id) { zaAlapKihagy(); za.temak.forEach((t, ti) => { document.getElementById('zt-' + ti).innerHTML = zaTemaHtml(ti); }); zaFrissit(); }
+    zaPiszkozatMent();
+  };
+  window.zaSzoveg = (ti, pi, m, v) => { za.temak[ti].pontok[pi][m] = v; zaPiszkozatMent(); };
+  const zaPontFrissit = (ti, pi) => {
+    const sor = document.getElementById(`zp-${ti}-${pi}`);
+    sor.classList.remove('hianyzik');
+    sor.innerHTML = zaPontHtml(ti, pi);
+    const a = zaAtlag(za.temak[ti]);
+    document.getElementById('za-atl-' + ti).textContent = a == null ? '' : a.toFixed(1).replace('.', ',');
+    zaFrissit();
+  };
+  window.zaErtek = (ti, pi, v) => {
+    const p = za.temak[ti].pontok[pi], e = v === 'na' ? 'na' : Number(v);
+    p.ertek = p.ertek === e ? null : e;
+    delete p.valasztott;   // új pont → újra a pontból adódó prioritás
+    zaPontFrissit(ti, pi);
+  };
+  window.zaPrioValt = (ti, pi, k) => { za.temak[ti].pontok[pi].valasztott = k; zaPontFrissit(ti, pi); };
+  window.zaKihagy = (ti, k) => {
+    const t = za.temak[ti];
+    t.kihagy = t.kihagy === k ? '' : k;
+    document.getElementById('zt-' + ti).innerHTML = zaTemaHtml(ti);
+    zaFrissit();
+  };
+
+  window.zaMent = () => {
+    if (!za.cel_id) return ertesit('❌ Válaszd ki a kertet!', true);
+    if (!za.datum) return ertesit('❌ Add meg a dátumot!', true);
+    if (zaPont(za.temak) == null) return ertesit('❌ Még nincs egyetlen pont sem!', true);
+    const ures = [], szoveg = [];
+    za.temak.forEach((t, ti) => { if (!t.kihagy) t.pontok.forEach((p, pi) => {
+      if (p.ertek === null) ures.push(`zp-${ti}-${pi}`);
+      else if (p.ertek <= 2 && !(p.megall?.trim() && p.javaslat?.trim())) szoveg.push(`zp-${ti}-${pi}`);
+    }); });
+    if (ures.length + szoveg.length && !confirm(`${ures.length ? `${ures.length} pont nincs kitöltve (n/a lesz).\n` : ''}${szoveg.length ? `${szoveg.length} gyenge pontnál hiányzik a megállapítás vagy a javaslat.\n` : ''}\nOK = így mentem\nMégse = visszamegyek kitölteni`)) {
+      const mind = [...ures, ...szoveg];
+      mind.forEach(i => document.getElementById(i)?.classList.add('hianyzik'));
+      [...document.querySelectorAll('.pont-sor.hianyzik')][0]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    const uj = JSON.parse(JSON.stringify(za));
+    uj.temak = uj.temak.map(t => ({ ...t, pontok: t.pontok.map((p, pi) => {
+      const ki = { nev: p.nev, ertek: t.kihagy || p.ertek === null ? 'na' : p.ertek };
+      if (typeof ki.ertek !== 'number' || ki.ertek > 3) return ki;
+      const prio = zaPrio(t, pi);
+      ['megall', 'javaslat', 'belso'].forEach(m => { if (p[m]?.trim()) ki[m] = p[m].trim(); });
+      if (prio) ki.prio = prio;
+      if (p.valasztott) ki.valasztott = p.valasztott;
+      if (p.kesz && prio) ki.kesz = p.kesz;
+      return ki;
+    }) }));
+    ['auditor', 'megjegyzes', 'belso'].forEach(m => { uj[m] = (uj[m] || '').trim(); });
+    uj.pontszam = Math.round(zaPont(uj.temak) * 10) / 10;
+    const regi = adat.auditok.find(x => x.id === za.id);
+    if (regi) Object.assign(regi, uj);
+    else { uj.id = uid(); uj.letrehozva = new Date().toISOString(); adat.auditok.push(uj); zaPiszkozatTorol(); }
+    za = null;
+    modalZar();
+    valtozott(`✅ Zöld audit mentve: ${Math.round(uj.pontszam)} / 100`);
+    auditReszletek(uj.id);
+  };
+
+  // ── Részletek ──
+  function zaReszletek(a) {
+    const p = Math.round(a.pontszam), teendok = zaTeendok(a), elozo = zaElozo(a), tavalyi = zaTavalyi(a);
+    modalNyit(`🌿 ${esc(auditCelNev(a))}`, `
+      <div class="audit-fej"><div>
+        <div style="font-size:13px;opacity:.85">Zöld audit · ${datumFmt(a.datum)}${a.auditor ? ' · ' + esc(a.auditor) : ''}</div>
+        <div class="audit-fej-atlag">${p} / 100 · ${zaMinosites(p)}</div>
+      </div></div>
+      ${elozo || tavalyi ? `<div class="elem-info">${elozo ? `Előző (${datumFmt(elozo.datum)}): ${zaValtozasJel(a, elozo) || 'nem összehasonlítható'}<br>` : ''}${tavalyi ? `Egy éve (${datumFmt(tavalyi.datum)}): ${zaValtozasJel(a, tavalyi) || 'nem összehasonlítható'}` : ''}</div>` : ''}
+      ${a.megjegyzes ? `<div class="megjegyzes" style="margin-top:10px">📝 ${esc(a.megjegyzes)}</div>` : ''}
+      ${a.belso ? `<div class="megjegyzes">🔒 ${esc(a.belso)}</div>` : ''}
+      ${teendok.length ? `<div class="temakor-cim">Teendők</div>${teendok.map(x => `
+        <div class="za-teendo ${x.p.kesz ? 'kesz' : ''}">
+          <button class="za-pipa" onclick="zaKesz('${a.id}',${x.ti},${x.pi})" aria-label="Kész">${x.p.kesz ? '✓' : ''}</button>
+          <div style="flex:1;min-width:0"><b class="za-p za-p${x.p.prio}">${x.p.prio}</b> <b>${esc(x.t.nev)} – ${esc(x.p.nev)}</b>${x.veszely ? ' ⚠️' : ''}
+            ${x.p.megall ? `<div>${esc(x.p.megall)}</div>` : ''}${x.p.javaslat ? `<div>→ ${esc(x.p.javaslat)}</div>` : ''}
+            ${x.p.belso ? `<div class="elem-info" style="margin:0">🔒 ${esc(x.p.belso)}</div>` : ''}
+            <div class="elem-info" style="margin:0">${x.p.kesz ? `✅ kész: ${datumFmt(x.p.kesz)}` : zaHatarido(a, x.p) ? `📅 ${x.veszely ? '<b style="color:var(--piros)">azonnal</b>' : datumFmt(zaHatarido(a, x.p))}` : 'tervezhető'}</div></div>
+        </div>`).join('')}` : ''}
+      <div class="temakor-cim">Témakörök</div>
+      ${a.temak.map(t => { const atl = zaAtlag(t); return `<details class="temakor-blokk"><summary><span style="flex:1">${esc(t.nev)}</span>
+        ${atl == null ? `<span class="tag tag-szurke">${ZA_KIHAGY[t.kihagy] || 'n/a'}</span>` : `<span class="atlag" style="color:${zaSzin((atl - 1) * 25)}">${atl.toFixed(1).replace('.', ',')} / 5</span>`}</summary>
+        ${t.kihagy ? '' : t.pontok.map(x => `<div class="pont-reszlet"><b style="display:inline-block;width:30px">${x.ertek === 'na' ? 'n/a' : x.ertek}</b> ${esc(x.nev)}</div>`).join('')}</details>`; }).join('')}
+    `, `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="zaTorol('${a.id}')">🗑️</button>
+        <button class="gomb gomb-masodlagos" onclick="zaModal('','${a.id}')">✏️ Szerkesztés</button>
+        <button class="gomb gomb-zold" onclick="zaRiport('${a.id}')">📤 Riport</button>`);
+    document.querySelector('#modalok .modal')?.classList.add('modal-szeles');
+  }
+  window.zaKesz = (id, ti, pi) => {
+    const a = adat.auditok.find(x => x.id === id), p = a?.temak[ti]?.pontok[pi];
+    if (!p) return;
+    if (p.kesz) delete p.kesz; else p.kesz = maiDatum();
+    const hely = document.querySelector('#modalok .modal')?.scrollTop || 0;
+    valtozott();
+    zaReszletek(a);
+    document.querySelector('#modalok .modal').scrollTop = hely;
+  };
+  window.zaTorol = (id) => {
+    const a = adat.auditok.find(x => x.id === id);
+    if (!a || !confirm(`Biztosan törlöd ezt a zöld auditot? (${auditCelNev(a)}, ${datumFmt(a.datum)})`)) return;
+    adat.auditok = adat.auditok.filter(x => x.id !== id);
+    modalZar();
+    valtozott('🗑️ Zöld audit törölve');
+  };
+
+  // ── 📤 Riport: valódi PDF fájl, ami rögtön küldhető ──
+  let zaPdf = null, zaPdfSorszam = 0;   // {fajl}
+  const zaRiportDoc = (a, belso) => {
+    const kert = adat.kertek.find(k => k.id === a.cel_id), p = Math.round(a.pontszam), szin = zaSzin(p);
+    const ossz = zaSulyok(a.temak), teendok = zaTeendok(a), veszely = teendok.filter(x => x.veszely && !x.p.kesz);
+    const kimarad = a.temak.filter(t => zaAtlag(t) == null);
+    const tiz = (n) => n.toFixed(1).replace('.', ',');
+    const fej = (...x) => x.map(text => ({ text, bold: true, color: '#fff', fillColor: '#1b5e43', fontSize: 9 }));
+    const racs = { hLineWidth: () => 0.5, vLineWidth: () => 0, hLineColor: () => '#d5e0da', paddingTop: () => 5, paddingBottom: () => 5, paddingLeft: () => 6, paddingRight: () => 6 };
+    const cim = (text) => ({ text, fontSize: 13, bold: true, color: '#1b5e43', margin: [0, 16, 0, 6] });
+    // A cím a táblázat fejlécének része, így nem maradhat árván a lap alján
+    const cimSor = (text, db) => [{ ...cim(text), colSpan: db, border: [false, false, false, false], margin: [-6, 11, 0, 1] }, ...Array(db - 1).fill({})];
+    const osszevetes = [['Az előző audithoz képest', zaElozo(a)], ['Az egy évvel korábbihoz képest', zaTavalyi(a)]].filter(x => x[1]).map(([n, r]) => {
+      const v = zaValtozas(a, r);
+      return `${n} (${datumFmt(r.datum)}): ${v ? `${zaElojel(v.kulonbseg)} pont, a mindkétszer értékelt ${v.kozos} témakör alapján` : 'nem összehasonlítható'}`;
+    });
+    return {
+      info: { title: `Zöld audit – ${auditCelNev(a)} – ${a.datum}` },
+      pageSize: 'A4', pageMargins: [40, 40, 40, 46],
+      defaultStyle: { font: 'Liberation', fontSize: 10, color: '#1b2e22', lineHeight: 1.15 },
+      footer: (o, n) => ({ columns: [{ text: `Két Kertész Kft. · Zöld audit${belso ? ' · BELSŐ PÉLDÁNY' : ''}` }, { text: `${o} / ${n}`, alignment: 'right' }], margin: [40, 14, 40, 0], fontSize: 8, color: '#78909c' }),
+      content: [
+        { columns: [
+          { width: '*', stack: [
+            { text: 'ZÖLD AUDIT', fontSize: 9, bold: true, color: '#1f7a53', characterSpacing: 1.5 },
+            { text: auditCelNev(a), fontSize: 20, bold: true, margin: [0, 2, 0, 4] },
+            ...(kert?.cim ? [{ text: kert.cim }] : []),
+            { text: `Dátum: ${datumFmt(a.datum)}${a.auditor ? `   Auditot végezte: ${a.auditor}` : ''}`, color: '#546e62', margin: [0, 2, 0, 0] },
+            ...(belso ? [{ text: 'Belső példány – belső megjegyzésekkel', color: '#c62828', bold: true, margin: [0, 4, 0, 0] }] : [])
+          ] },
+          { width: 'auto', stack: [
+            { text: [{ text: String(p), fontSize: 34, bold: true }, { text: ' / 100', fontSize: 13 }], color: szin, alignment: 'right' },
+            { text: zaMinosites(p), bold: true, color: szin, alignment: 'right', fontSize: 12 }
+          ] }
+        ] },
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 1.5, lineColor: '#1b5e43' }], margin: [0, 10, 0, 10] },
+        ...(veszely.length ? [{ table: { widths: ['*'], body: [[{ stack: [{ text: 'BALESETVESZÉLY – azonnali teendő', bold: true, color: '#b71c1c' }, ...veszely.map(x => ({ text: `${x.t.nev}: ${x.p.megall || x.p.nev}`, margin: [0, 2, 0, 0] }))], fillColor: '#fdecea', margin: [6, 4, 6, 4] }]] }, layout: 'noBorders', margin: [0, 0, 0, 10] }] : []),
+        ...(a.megjegyzes ? [{ text: a.megjegyzes, margin: [0, 0, 0, 6] }] : []),
+        ...(belso && a.belso ? [{ text: [{ text: 'Belső: ', bold: true }, a.belso], color: '#c62828', margin: [0, 0, 0, 6] }] : []),
+        ...osszevetes.map(text => ({ text, color: '#546e62', margin: [0, 0, 0, 2] })),
+        cim('Eredmény témakörönként'),
+        { table: { headerRows: 1, dontBreakRows: true, widths: ['*', 80, 80, 80], body: [
+          fej('Témakör', { text: 'Átlag (1–5)', alignment: 'right' }, { text: 'Elért pont', alignment: 'right' }, { text: 'Elérhető pont', alignment: 'right' }).map(c => typeof c.text === 'object' ? { ...c, ...c.text } : c),
+          ...a.temak.map(t => {
+            const atl = zaAtlag(t);
+            if (atl == null) return [{ text: t.nev, color: '#78909c' }, { text: ZA_KIHAGY[t.kihagy] || 'Nem értékelt', colSpan: 3, alignment: 'right', color: '#78909c', italics: true }, {}, {}];
+            const max = t.suly / ossz * 100;
+            return [t.nev, { text: tiz(atl), alignment: 'right', bold: true, color: zaSzin((atl - 1) * 25) }, { text: tiz(max * (atl - 1) / 4), alignment: 'right' }, { text: tiz(max), alignment: 'right' }];
+          }),
+          [{ text: 'Összesen', bold: true }, '', { text: tiz(a.pontszam), bold: true, alignment: 'right' }, { text: '100,0', bold: true, alignment: 'right' }]
+        ] }, layout: racs },
+        ...(kimarad.length ? [{ text: 'A nem értékelt témakörök nem rontják az eredményt: a súlyuk arányosan a többi témakörre kerül.', fontSize: 8.5, color: '#546e62', margin: [0, 5, 0, 0] }] : []),
+        ...(teendok.length ? [] : [cim('Teendők és ütemterv')]),
+        teendok.length ? { table: { headerRows: 2, keepWithHeaderRows: 1, dontBreakRows: true, widths: [32, 95, '*', '*', 62], body: [
+          cimSor('Teendők és ütemterv', 5),
+          fej('Prior.', 'Hol', 'Megállapítás', 'Javaslat', 'Határidő'),
+          ...teendok.map(x => [
+            { text: x.p.prio, bold: true, alignment: 'center', color: x.p.prio === 'A' ? '#c62828' : x.p.prio === 'B' ? '#c75b00' : '#546e62' },
+            { stack: [{ text: x.t.nev, bold: true }, { text: `${x.p.nev} (${x.p.ertek} pont)`, fontSize: 8.5, color: '#546e62' }] },
+            { stack: [x.p.megall || '–', ...(belso && x.p.belso ? [{ text: 'Belső: ' + x.p.belso, color: '#c62828', fontSize: 8.5, margin: [0, 3, 0, 0] }] : [])] },
+            x.p.javaslat || '–',
+            x.p.kesz ? { text: `Kész\n${datumFmt(x.p.kesz)}`, color: '#1f7a53' } : x.veszely ? { text: 'Azonnal', bold: true, color: '#c62828' } : zaHatarido(a, x.p) ? datumFmt(zaHatarido(a, x.p)) : 'Tervezhető'
+          ])
+        ] }, layout: racs, fontSize: 9 } : { text: 'Nincs javítandó pont.' },
+        ...(teendok.length ? [{ text: 'A = balesetveszély (azonnal) vagy sürgős (30 napon belül) · B = 90 napon belül · C = ráér, tervezhető', fontSize: 8.5, color: '#546e62', margin: [0, 5, 0, 0] }] : []),
+        { unbreakable: true, stack: [cim('Részletes pontok'),
+        { table: { dontBreakRows: true, widths: [130, '*'], body: a.temak.filter(t => zaAtlag(t) != null).map(t => [
+          { text: t.nev, bold: true }, t.pontok.map(x => `${x.nev}:\u00a0${x.ertek === 'na' ? 'n/a' : x.ertek}`).join('  ·  ')
+        ]) }, layout: racs, fontSize: 9 },
+        { text: 'Skála: 1 = kritikus, 2 = gyenge, 3 = közepes, 4 = jó, 5 = kiváló. Összpont: csupa 1-es = 0, csupa 5-ös = 100.', fontSize: 8.5, color: '#546e62', margin: [0, 5, 0, 0] }] },
+        ...(a.fotok ? [{ text: 'A fotódokumentáció külön mellékletben található.', margin: [0, 10, 0, 0] }] : [])
+      ]
+    };
+  };
+  const zaFajlnev = (a, belso) => `Zold audit - ${auditCelNev(a).replace(/[^\p{L}\p{N} ._-]/gu, '').trim()} - ${a.datum}${belso ? ' - belso' : ''}.pdf`;
+
+  window.zaRiport = (id) => {
+    zaPdf = null;
+    modalNyit('📤 Zöld audit riport', `
+      <label class="jelolo"><input type="checkbox" id="za-belso" onchange="zaRiportKeszit('${id}')"> 🔒 Belső megjegyzések is legyenek benne</label>
+      <div class="za-elonezet" id="za-elonezet"></div>
+    `, `<button class="gomb gomb-masodlagos" style="margin-right:auto" onclick="auditReszletek('${id}')">‹ Vissza</button>
+        <button class="gomb gomb-masodlagos za-kell" onclick="zaRiportLetolt()" disabled>⬇️ Letöltés</button>
+        <button class="gomb gomb-zold za-kell" onclick="zaRiportKuld()" disabled>📤 Küldés</button>`);
+    document.querySelector('#modalok .modal')?.classList.add('modal-szeles');
+    zaRiportKeszit(id);
+  };
+  window.zaRiportKeszit = async (id) => {
+    const a = adat.auditok.find(x => x.id === id), hely = document.getElementById('za-elonezet');
+    if (!a || !hely) return;
+    const sorszam = ++zaPdfSorszam, belso = pipa('za-belso'), ervenyes = () => sorszam === zaPdfSorszam && hely.isConnected;
+    const gombok = (be) => document.querySelectorAll('.za-kell').forEach(g => { g.disabled = !be; });
+    zaPdf = null; gombok(false);
+    hely.innerHTML = '<div class="elem-info" style="padding:20px;text-align:center">⏳ Riport készül…</div>';
+    try {
+      const pm = await tudScript('pdfmake.js', 'pdfMake');
+      const betu = (n) => new URL(`konyvtar/standard_fonts/LiberationSans-${n}.ttf`, location.href).href;
+      const blob = await new Promise((ok, hiba) => {
+        const ido = setTimeout(() => hiba(new Error('Időtúllépés')), 30000);
+        pm.createPdf(zaRiportDoc(a, belso), null, { Liberation: { normal: betu('Regular'), bold: betu('Bold'), italics: betu('Italic'), bolditalics: betu('BoldItalic') } })
+          .getBlob(b => { clearTimeout(ido); ok(b); });
+      });
+      if (!ervenyes()) return;
+      zaPdf = new File([blob], zaFajlnev(a, belso), { type: 'application/pdf' });
+      gombok(true);
+      hely.innerHTML = '';
+      try {
+        const { pdf } = await tudPdfNyit(new Uint8Array(await blob.arrayBuffer()));
+        for (let i = 1; i <= pdf.numPages; i++) {
+          const lap = await pdf.getPage(i), v = lap.getViewport({ scale: 1.6 }), c = document.createElement('canvas');
+          c.width = v.width; c.height = v.height;
+          await lap.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+          if (!ervenyes()) return;
+          hely.append(c);
+        }
+      } catch (e) { console.warn('Előnézet:', e); if (ervenyes()) hely.innerHTML = '<div class="elem-info">✅ A riport kész, csak az előnézet nem jelent meg. Küldheted vagy letöltheted.</div>'; }
+    } catch (e) {
+      console.error('Riport:', e);
+      if (ervenyes()) hely.innerHTML = `<div class="elem-info">⚠️ Nem sikerült elkészíteni a riportot. Ellenőrizd az internetet, és próbáld újra.</div><button class="gomb gomb-masodlagos gomb-kis" onclick="zaRiportKeszit('${id}')">🔄 Újra</button>`;
+    }
+  };
+  window.zaRiportLetolt = () => {
+    if (!zaPdf) return;
+    const url = URL.createObjectURL(zaPdf), l = document.createElement('a');
+    l.href = url; l.download = zaPdf.name;
+    document.body.appendChild(l); l.click(); l.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    ertesit('⬇️ Letöltve: ' + zaPdf.name);
+  };
+  window.zaRiportKuld = async () => {
+    if (!zaPdf) return;
+    const mit = { files: [zaPdf], title: zaPdf.name.replace(/\.pdf$/, '') };
+    try {
+      if (navigator.canShare?.(mit)) return await navigator.share(mit);
+    } catch (e) { if (e.name === 'AbortError') return; console.warn('Megosztás:', e); }
+    zaRiportLetolt();
+    ertesit('⬇️ Innen nem lehet közvetlenül küldeni, letöltöttem. A Letöltések mappából csatolhatod.');
+  };
+
+  // Az Irányítóközpont figyelmeztetései (csak a saját kertek, mindig a legutolsó zöld audit alapján)
+  function zaFigyelmeztetesek() {
+    const lista = [];
+    adat.kertek.filter(sajatKert).forEach(k => {
+      const a = celAuditjai('zold', k.id).pop();
+      if (!a) return;
+      const hova = { cim: k.nev, oldal: 'auditok', id: 'zold-' + k.id }, nyitott = zaTeendok(a).filter(x => !x.p.kesz);
+      nyitott.filter(x => x.veszely).forEach(x => lista.push({ szint: 1, ikon: '⚠️', szoveg: `Balesetveszély (zöld audit): ${x.t.nev}${x.p.megall ? ' – ' + x.p.megall : ''}`, ...hova }));
+      const lejart = nyitott.filter(x => !x.veszely && zaHatarido(a, x.p) && zaHatarido(a, x.p) < maiDatum()).length;
+      if (lejart) lista.push({ szint: 2, ikon: '🌿', szoveg: `${lejart} lejárt határidejű teendő a zöld auditból`, ...hova });
+      const nap = napokKozott(a.datum);
+      if (nap > ZA_ESEDEKES_NAP) lista.push({ szint: 3, ikon: '🌿', szoveg: `Zöld audit esedékes – utolsó: ${datumFmt(a.datum)} (${nap} napja)`, ...hova });
     });
     return lista;
   }

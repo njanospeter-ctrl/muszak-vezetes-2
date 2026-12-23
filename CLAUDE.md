@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 23. – 📚 Tudástár; korábban: összecsukható Öntözés, Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
+(Utoljára frissítve: 2026. 12. 23. – 🌿 Zöld audit; 📚 Tudástár; korábban: összecsukható Öntözés, Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
 
 ---
 
@@ -20,7 +20,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 
 - **Repo:** `njanospeter-ctrl/muszak-vezetes-2` (GitHub) – Claude közvetlenül ide commitol és pushol (Claude GitHub App telepítve, csak erre a repóra)
 - **Élő oldal (GitHub Pages, main ág gyökere):** https://njanospeter-ctrl.github.io/muszak-vezetes-2/ – push után 1–2 perc múlva frissül
-- **Egyetlen fájl:** `index.html` (HTML + CSS + JS, csak Firebase CDN + Google Fonts). Kivétel: a `konyvtar/` mappa (pdf.js 4.10.38 legacy, mammoth 1.13.1, SheetJS 0.20.3) – csak a Tudástár tölti be, és csak amikor kell
+- **Egyetlen fájl:** `index.html` (HTML + CSS + JS, csak Firebase CDN + Google Fonts). Kivétel: a `konyvtar/` mappa (pdf.js 4.10.38 legacy, mammoth 1.13.1, SheetJS 0.20.3, pdfmake 0.2.23) – a Tudástár és a zöld audit riport tölti be, csak amikor kell
 - **Firebase projekt:** `kertesz-app` (config az index.html-ben, nyilvános adat)
 - **Belépés:** Firebase Auth, e-mail + jelszó (János saját felhasználója). Bejelentkezve marad.
 - **Adat (tárolás 2. verzió, évenkénti bontás – a Firestore 1 MB/dokumentum korlát miatt):**
@@ -67,7 +67,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 | 🗒️ Notesz | ✅ kész | Kategóriák (Általános, Kertekről, Ötletek, Átbeszélős cuccok + bővíthető), kitűzés, keresés |
 | 📚 Tudástár | ✅ kész | Szabályzatok, irányelvek: PDF/Word/Excel/kép feltöltése + helyben írt szöveg; kategóriák, kitűzés, keresés a dokumentumok szövegében (ékezet nélkül is), teljes képernyős néző, letöltés, küldés, új verzió |
 | 💰 Pénzügyek | ✅ kész | Nálam lévő pénz, kezdő összeg + limit, kiadás/bevétel, ÁFás számla leadás követése |
-| 📋 Auditok | ✅ kész | Kert / Autó / Telephely + ⚙️ Sablonok fül; ❌/✅/⭐/n/a (üresen indul, kitöltetlen → kérdez, n/a-ként ment); grafikon, trend, PDF, szerkesztés; ❌ → célonként 1 „🔍 Csak ellenőrzés” feladat (pontlistával) |
+| 📋 Auditok | ✅ kész | Kert / Autó / Telephely / 🌿 Zöld + ⚙️ Sablonok fül; ❌/✅/⭐/n/a (üresen indul, kitöltetlen → kérdez, n/a-ként ment); grafikon, trend, PDF, szerkesztés; ❌ → célonként 1 „🔍 Csak ellenőrzés” feladat (pontlistával) |
 
 ### Adatmodell (v2/adatok → adat)
 ```
@@ -81,6 +81,7 @@ notesz_kategoriak: [string], notesz_jegyzetek: {id, cim, kategoria, szoveg, kitu
 penzugyek:  {id, tipus:'kiadás'|'bevétel', osszeg, datum, nev, kert, afas, szamla_datum, leadva_kinek, megjegyzes}
 penzugy_beallitas: {kezdo_osszeg, limit}
 auditok:    {id, tipus:'kert'|'auto'|'telephely', cel_id (kert/autó id, telephelynél ''), datum, felelosok:[dolgozoId], ertekelesek:[{temakor, pont, ertek: 1|3|5|'na'}], osszatlag (null ha mind n/a), megjegyzes, letrehozva, + kert: fenntarto_jelen, autó: km, telephely: zoldhulladek (%)}
+zöld audit: szintén az auditok listában, de más szerkezettel: {id, tipus:'zold', cel_id (kert), datum, auditor, megjegyzes, belso, fotok (bool), pontszam (0–100), temak:[{nev, suly, biztonsag (a balesetveszély pont indexe), kihagy:''|'nincs'|'most', pontok:[{nev, ertek:1–5|'na', megall, javaslat, belso, prio:'A'|'B'|'C', valasztott, kesz (dátum)}]}], letrehozva}
 audit_sablonok: {kert|auto|telephely: [{temakor, pontok:[string]}]}  (ha nincs, ALAP_SABLONOK a kódban; az audit a saját pontjait tárolja, így a sablon változása a régieket nem érinti)
 audit_beallitas: {h1, h2}  (zöldhulladék %: 🟠 h1, 🔴 h2; alap 80/90)
 feladatok auditból: EGY feladat célonként (kert/autó/telephely), mindig a legutolsó audit alapján – nev 'Audit javítások (N pont)', + ellenorzes:true, audit_id, audit_cel ('kert:<id>' / 'auto:<id>' / 'telephely:'), audit_pontok:[{temakor, pont, teendo, ismetlo}], felelos (nevek), ismetlo_hiba (bármelyik pont az előző auditon is ❌); határidő = audit + 7 nap. `auditTeendokFrissit(tipus, celId)`: törli a cél nyitott audit-feladatát, és a legutolsó audit ❌-eiből újat csinál (ha az már ki van pipálva, nem); mentéskor és audittörléskor fut
@@ -110,6 +111,16 @@ athozva (ISO), notesz_alap_kesz (bool)
 - Felelősök: kertnél a kert gondozói előre bejelölve; telephelynél csak a mozgó brigádosok listázva; autónál bárki
 - Autó audit km-állása frissíti az autó jelenlegi_km-ét, ha nagyobb
 - PDF: új ablak + böngésző nyomtatás („Mentés PDF-ként”)
+
+## 🌿 Zöld audit – részletek (függvények: `za…`)
+- Mást mér, mint a Kert audit: nem a munkát, hanem a kert ÁLLAPOTÁT; kb. negyedévente, egyelőre céges használatra, később ügyfélnek is mutatható
+- 9 témakör, 30 pont, súlyok összege 100 (`ZA_SABLON`; a Sablonok fülön nem szerkeszthető)
+- Pontszám: (témaátlag − 1) / 4 × súly, osztva az ÉRTÉKELT témakörök súlyával → csupa 1 = 0, csupa 5 = 100. „Nincs a kertben” / „Most nem értékelhető” kiesik. A „nincs” a következő auditra öröklődik
+- Összehasonlítás (előző, ill. ~1 évvel korábbi) csak a mindkét auditban értékelt témakörökön
+- 1–2 pontnál megállapítás + javaslat kell (hiány esetén kérdez); prioritás: 1→A (30 nap), 2→B (90 nap), 3→C ha van szöveg; a balesetveszély 1–2 ponton mindig A és „azonnal”
+- Irányítóközpont: nyitott balesetveszély 🔴, lejárt teendő 🟠, 100 napnál régebbi audit 🟡. Feladatot NEM hoz létre, a teendők az auditban pipálhatók
+- Félbehagyott új audit: localStorage `mv2-zold-piszkozat` (eszközönként)
+- Riport: valódi PDF (pdfmake + LiberationSans), előnézet, küldés `navigator.share`-rel; a 🔒 belső megjegyzések csak külön pipára kerülnek bele. Fotó nincs benne, János külön csatolja
 
 ## Tudástár – részletek
 - NEM az `adat`-ban van (az „Adatok letöltése” JSON-ban nincs benne, és az Adatméretbe sem számít)
