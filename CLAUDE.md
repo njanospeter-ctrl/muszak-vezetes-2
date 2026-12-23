@@ -1,7 +1,7 @@
 # 🌿 Claude Emlékeztető – Műszak Vezetés 2.0
 
 Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni kezdesz!
-(Utoljára frissítve: 2026. 12. 21. – összecsukható Öntözés; korábban: Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
+(Utoljára frissítve: 2026. 12. 23. – 📚 Tudástár; korábban: összecsukható Öntözés, Auditok, „Én felelek”, modern kinézet, évenkénti tárolás, téli öntözési szünet, 1 audit-feladat/kert)
 
 ---
 
@@ -20,7 +20,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 
 - **Repo:** `njanospeter-ctrl/muszak-vezetes-2` (GitHub) – Claude közvetlenül ide commitol és pushol (Claude GitHub App telepítve, csak erre a repóra)
 - **Élő oldal (GitHub Pages, main ág gyökere):** https://njanospeter-ctrl.github.io/muszak-vezetes-2/ – push után 1–2 perc múlva frissül
-- **Egyetlen fájl:** `index.html` (HTML + CSS + JS, külső könyvtár nélkül, csak Firebase CDN + Google Fonts)
+- **Egyetlen fájl:** `index.html` (HTML + CSS + JS, csak Firebase CDN + Google Fonts). Kivétel: a `konyvtar/` mappa (pdf.js 4.10.38 legacy, mammoth 1.13.1, SheetJS 0.20.3) – csak a Tudástár tölti be, és csak amikor kell
 - **Firebase projekt:** `kertesz-app` (config az index.html-ben, nyilvános adat)
 - **Belépés:** Firebase Auth, e-mail + jelszó (János saját felhasználója). Bejelentkezve marad.
 - **Adat (tárolás 2. verzió, évenkénti bontás – a Firestore 1 MB/dokumentum korlát miatt):**
@@ -65,6 +65,7 @@ Ez a fájl az új app projektjegyzete. Olvasd el figyelmesen, mielőtt dolgozni 
 | 📬 Igények | ✅ kész | Kertenként, tételek pipálással, haladás, lezárás |
 | 📓 Munkanapló | ✅ kész | „Ma” gyors mező, hónapok szerint, keresés kiemeléssel |
 | 🗒️ Notesz | ✅ kész | Kategóriák (Általános, Kertekről, Ötletek, Átbeszélős cuccok + bővíthető), kitűzés, keresés |
+| 📚 Tudástár | ✅ kész | Szabályzatok, irányelvek: PDF/Word/Excel/kép feltöltése + helyben írt szöveg; kategóriák, kitűzés, keresés a dokumentumok szövegében (ékezet nélkül is), teljes képernyős néző, letöltés, küldés, új verzió |
 | 💰 Pénzügyek | ✅ kész | Nálam lévő pénz, kezdő összeg + limit, kiadás/bevétel, ÁFás számla leadás követése |
 | 📋 Auditok | ✅ kész | Kert / Autó / Telephely + ⚙️ Sablonok fül; ❌/✅/⭐/n/a (üresen indul, kitöltetlen → kérdez, n/a-ként ment); grafikon, trend, PDF, szerkesztés; ❌ → célonként 1 „🔍 Csak ellenőrzés” feladat (pontlistával) |
 
@@ -109,6 +110,15 @@ athozva (ISO), notesz_alap_kesz (bool)
 - Felelősök: kertnél a kert gondozói előre bejelölve; telephelynél csak a mozgó brigádosok listázva; autónál bárki
 - Autó audit km-állása frissíti az autó jelenlegi_km-ét, ha nagyobb
 - PDF: új ablak + böngésző nyomtatás („Mentés PDF-ként”)
+
+## Tudástár – részletek
+- NEM az `adat`-ban van (az „Adatok letöltése” JSON-ban nincs benne, és az Adatméretbe sem számít)
+- `v2/tudastar` → `{ elemek: {<id>: {id, cim, kategoria, kituzve, tipus:'pdf'|'word'|'excel'|'kep'|'egyeb'|'szoveg', fajlnev, meret, oldalak, fajl_id, fajl_darab, szoveg_id, szoveg_darab, letrehozva, modositva}}, kategoriak:[] }` – `merge: true`-val, tételenként íródik
+- `v2/tud_<csomag>_<n>` → `{ b: Bytes }` ~0,95 MB-os darabok. A fájl és a kinyert szöveg (UTF-8, PDF-nél oldalanként `\f`) is egy-egy csomag. Csomag soha nem módosul: új verzió = új csomag, a régi törlődik. A mostani `v2/{dok}` szabály ezeket is lefedi
+- Azért Firestore és nem Firebase Storage, mert a Storage-hoz fizetős (Blaze) csomag kell. Korlát: 20 MB/fájl, összesen 1 GB ingyen; várhatóan 10–20 kisebb anyag lesz
+- Gyorstár: IndexedDB `mv2-tudastar`, kilépéskor ürül
+- Szkennelt PDF, kép, régi .doc: csak a címére lehet keresni; a .doc-ot nem is tudja megmutatni
+- Küldés: `navigator.share`; amit a böngésző nem enged (Word, Excel), azt letölti
 
 ## Később
 - Éjszakai automatikus adatmentés fájlba, amit Claude reggel olvas (napi összefoglalóhoz) – pl. GitHub Actions; Claude-nak írnia nem kell az appba

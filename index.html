@@ -551,6 +551,32 @@
     .oldal-cim { font-size: 23px; }
     .hero { padding: 22px 20px; }
   }
+
+  /* ── 📚 TUDÁSTÁR ── */
+  .tud-sor { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; padding: 16px 18px; margin-bottom: 10px; }
+  .tud-ikon { font-size: 28px; line-height: 1.1; }
+  .tud-sor .elem-nev { overflow-wrap: anywhere; }
+  .tud-reszlet { font-size: 13.5px; line-height: 1.5; margin-top: 6px; padding: 8px 10px; background: var(--nap); border-radius: 10px; overflow-wrap: anywhere; }
+  .nezo { position: fixed; inset: 0; z-index: 350; background: #e4e9e6; display: flex; flex-direction: column; }
+  .nezo-fej, .nezo-sav { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--feher); }
+  .nezo-sav { padding-top: 0; border-bottom: 1px solid var(--nap-sotet); flex-wrap: wrap; }
+  .nezo-sav .kereso { width: auto; flex: 1 1 150px; max-width: 360px; margin: 0; padding: 8px 12px; }
+  #nezo-talalat { display: inline-flex; align-items: center; gap: 6px; }
+  #nezo-talalat .elem-info { margin: 0; white-space: nowrap; }
+  .nezo-cim { flex: 1; min-width: 0; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nezo-test { flex: 1; overflow: auto; padding: 14px 10px 40px; -webkit-overflow-scrolling: touch; }
+  .nezo-oldal, .nezo-kep { display: block; width: calc(min(100%, 1000px) * var(--nagyitas, 1)); margin: 0 auto 12px; background: white; box-shadow: var(--arnyek); }
+  .nezo-oldal canvas { display: block; width: 100%; height: 100%; }
+  .nezo-lap { max-width: 860px; margin: 0 auto 14px; background: white; border-radius: 12px; box-shadow: var(--arnyek); padding: 26px clamp(16px, 4vw, 44px); font-size: calc(16px * var(--nagyitas, 1)); line-height: 1.65; overflow-wrap: anywhere; }
+  .nezo-lap h1, .nezo-lap h2, .nezo-lap h3, .nezo-lap h4 { font-family: 'Plus Jakarta Sans', sans-serif; line-height: 1.3; margin: 1em 0 0.4em; }
+  .nezo-lap > :first-child { margin-top: 0; }
+  .nezo-lap p { margin: 0 0 0.7em; }
+  .nezo-lap ul, .nezo-lap ol { margin: 0 0 0.8em; padding-left: 1.6em; }
+  .nezo-lap img { max-width: 100%; height: auto; }
+  .nezo-lap table { border-collapse: collapse; margin: 0.6em 0; }
+  .nezo-lap td, .nezo-lap th { border: 1px solid #cfd8d3; padding: 5px 9px; vertical-align: top; }
+  .nezo-tabla { max-width: none; width: fit-content; min-width: min(100%, 500px); overflow-wrap: normal; font-size: calc(14px * var(--nagyitas, 1)); }
+  .nezo mark.nezo-akt { background: #ffb300; }
 </style>
 </head>
 <body>
@@ -609,7 +635,7 @@
 <!-- ══ FIREBASE + APP LOGIKA ══ -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { getFirestore, doc, getDoc, setDoc, deleteDoc, deleteField, Bytes } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
   import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, setPersistence, browserLocalPersistence }
     from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
@@ -808,6 +834,7 @@
     { id: 'igenyek',    ikon: '📬', nev: 'Igények' },
     { id: 'munkanaplo', ikon: '📓', nev: 'Munkanapló' },
     { id: 'notesz',     ikon: '🗒️', nev: 'Notesz' },
+    { id: 'tudastar',   ikon: '📚', nev: 'Tudástár' },
     { szekcio: 'Pénz' },
     { id: 'penzugyek',  ikon: '💰', nev: 'Pénzügyek' }
   ];
@@ -2182,6 +2209,632 @@
   };
 
   // ════════════════════════════════════════════
+  //  📚 TUDÁSTÁR (szabályzatok, irányelvek: PDF, Word, Excel, kép + saját szöveg)
+  //  Tárolás (külön az `adat`-tól, így a többi adat méretét nem növeli):
+  //   • v2/tudastar        = { elemek: {<id>: adatlap}, kategoriak: [] } – tételenként íródik, két eszköz nem írja felül egymást
+  //   • v2/tud_<csomag>_<n> = a fájl (vagy a kinyert szöveg) ~0,95 MB-os darabjai { b: Bytes }
+  //  A csomagok soha nem módosulnak: új verziónál új csomag készül, a régi törlődik → nyugodtan gyorstárazható.
+  // ════════════════════════════════════════════
+  const TUD_DOC = doc(db, 'v2', 'tudastar');
+  const TUD_DARAB = 950000;
+  const TUD_MAX_FAJL = 20 * 1024 * 1024;
+  const TUD_ALAP_KAT = ['Céges szabályzatok', 'Munkavédelem', 'Kertészeti irányelvek', 'Gépek, autók használata'];
+  const TUD_TIPUS = {
+    pdf: { ikon: '📕', nev: 'PDF' }, word: { ikon: '📘', nev: 'Word' }, excel: { ikon: '📗', nev: 'Excel' },
+    kep: { ikon: '🖼️', nev: 'Kép' }, szoveg: { ikon: '📝', nev: 'Saját szöveg' }, egyeb: { ikon: '📄', nev: 'Fájl' }
+  };
+  let tud = null;            // { elemek: {}, kategoriak: [] } – null = még nincs betöltve
+  let tudHiba = '';
+  let tudKat = '';           // '' = összes
+  let tudKeres = '';
+  let tudFeltoltes = false;
+  const tudSzovegek = new Map();   // szoveg_id → { nyers, norma }
+
+  const tudMeret = (b) => b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  // Kisbetű + ékezet nélkül; a hossza megegyezik az NFC szövegével, így a találat helye visszakereshető
+  const tudNorma = (s) => { const n = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const k = n.toLowerCase(); return k.length === n.length ? k : n; };
+  const tudSzavak = (k) => [...new Set(tudNorma(k).split(/\s+/).filter(x => x.length > 1))];
+  const tudIdokorlat = (p, mp = 60) => Promise.race([p, new Promise((_, hiba) => setTimeout(() => hiba(new Error('Nincs válasz, ellenőrizd az internetet')), mp * 1000))]);
+
+  // ── Gyorstár az eszközön (IndexedDB): amit egyszer megnyitottál, azonnal jön. Hibája sosem akaszt meg semmit. ──
+  const tudTar = (mod, muvelet) => new Promise((ok) => {
+    try {
+      const ny = indexedDB.open('mv2-tudastar', 1);
+      ny.onupgradeneeded = () => ny.result.createObjectStore('csomag');
+      ny.onerror = () => ok(undefined);
+      ny.onsuccess = () => {
+        const t = ny.result.transaction('csomag', mod);
+        const k = muvelet(t.objectStore('csomag'));
+        t.oncomplete = () => { ny.result.close(); ok(k?.result); };
+        t.onerror = t.onabort = () => { ny.result.close(); ok(undefined); };
+      };
+    } catch { ok(undefined); }
+  });
+  const tudTarUrit = () => tudTar('readwrite', s => s.clear());
+
+  // ── Csomagok mentése / olvasása / törlése ──
+  const tudDarabDoc = (id, i) => doc(db, 'v2', `tud_${id}_${i}`);
+  async function tudCsomagMent(bajtok, haladas) {
+    const id = uid(), darab = Math.max(1, Math.ceil(bajtok.length / TUD_DARAB));
+    try {
+      for (let i = 0; i < darab; i++) {
+        await tudIdokorlat(setDoc(tudDarabDoc(id, i), { b: Bytes.fromUint8Array(bajtok.slice(i * TUD_DARAB, (i + 1) * TUD_DARAB)) }));
+        haladas?.((i + 1) / darab);
+      }
+    } catch (e) { tudCsomagTorol(id, darab); throw e; }
+    tudTar('readwrite', s => s.put(bajtok, id));
+    return { id, darab };
+  }
+  async function tudCsomagOlvas(id, darab) {
+    const mar = await tudTar('readonly', s => s.get(id));
+    if (mar) return mar;
+    const reszek = await tudIdokorlat(Promise.all(Array.from({ length: darab }, (_, i) => getDoc(tudDarabDoc(id, i)))));
+    if (reszek.some(r => !r.exists())) throw new Error('A fájl hiányos vagy törölve lett');
+    const t = reszek.map(r => r.data().b.toUint8Array());
+    const ki = new Uint8Array(t.reduce((s, x) => s + x.length, 0));
+    let hol = 0;
+    t.forEach(x => { ki.set(x, hol); hol += x.length; });
+    tudTar('readwrite', s => s.put(ki, id));
+    return ki;
+  }
+  function tudCsomagTorol(id, darab) {
+    if (!id) return;
+    for (let i = 0; i < darab; i++) deleteDoc(tudDarabDoc(id, i)).catch(e => console.error('Tudástár törlés:', e));
+    tudTar('readwrite', s => s.delete(id));
+  }
+  async function tudSzoveg(e) {
+    if (!e.szoveg_id) return { nyers: '', norma: '' };
+    if (!tudSzovegek.has(e.szoveg_id)) {
+      const nyers = new TextDecoder().decode(await tudCsomagOlvas(e.szoveg_id, e.szoveg_darab)).normalize('NFC');
+      tudSzovegek.set(e.szoveg_id, { nyers, norma: tudNorma(nyers) });
+    }
+    return tudSzovegek.get(e.szoveg_id);
+  }
+  const tudSzovegMent = async (szoveg) => {
+    if (!szoveg.trim()) return { szoveg_id: '', szoveg_darab: 0 };
+    const c = await tudCsomagMent(new TextEncoder().encode(szoveg.normalize('NFC')));
+    return { szoveg_id: c.id, szoveg_darab: c.darab };
+  };
+
+  async function tudBetolt() {
+    tudHiba = '';
+    try {
+      const s = await tudIdokorlat(getDoc(TUD_DOC), 20);
+      const d = s.exists() ? s.data() : {};
+      tud = { elemek: d.elemek || {}, kategoriak: d.kategoriak?.length ? d.kategoriak : [...TUD_ALAP_KAT] };
+    } catch (e) { console.error('Tudástár:', e); tudHiba = e.code || e.message; }
+  }
+  // Időtúllépésnél (nincs hibakód) a mentés később még célba érhet, ezért olyankor a fájl darabjait nem szabad törölni
+  const tudElemMent = async (e) => {
+    await tudIdokorlat(setDoc(TUD_DOC, { elemek: { [e.id]: e } }, { merge: true }));
+    tud.elemek[e.id] = e;
+  };
+
+  // ── Megjelenítő könyvtárak: csak akkor töltődnek le, amikor tényleg kellenek ──
+  const tudKonyvtarak = {};
+  const tudScript = (fajl, nev) => tudKonyvtarak[fajl] ??= new Promise((ok, hiba) => {
+    const s = document.createElement('script');
+    s.src = 'konyvtar/' + fajl;
+    s.onload = () => ok(window[nev]);
+    s.onerror = () => { delete tudKonyvtarak[fajl]; s.remove(); hiba(new Error('A megjelenítő nem töltődött be')); };
+    document.head.appendChild(s);
+  });
+  const tudPdfNyit = async (bajtok) => {
+    const p = await import(new URL('konyvtar/pdf.js', location.href).href);
+    p.GlobalWorkerOptions.workerSrc = new URL('konyvtar/pdf.worker.js', location.href).href;
+    // slice(): a pdf.js elviszi magával a memóriát, az eredeti maradjon meg
+    return { p, pdf: await p.getDocument({ data: bajtok.slice(), isEvalSupported: false, standardFontDataUrl: new URL('konyvtar/standard_fonts/', location.href).href }).promise };
+  };
+  const tudExcelNyit = async (bajtok) => { const X = await tudScript('xlsx.js', 'XLSX'); return { X, konyv: X.read(bajtok, { type: 'array', cellDates: true, sheetRows: 3000 }) }; };
+  const tudPuffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+
+  const tudTipus = (nev) => {
+    const v = nev.toLowerCase().split('.').pop();
+    return v === 'pdf' ? 'pdf' : v === 'docx' ? 'word' : ['xlsx', 'xls', 'xlsm'].includes(v) ? 'excel' : ['jpg', 'jpeg', 'png', 'webp'].includes(v) ? 'kep' : 'egyeb';
+  };
+  const TUD_MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain' };
+  const tudMime = (nev) => TUD_MIME[nev.toLowerCase().split('.').pop()] || 'application/octet-stream';
+
+  // A kereshető szöveg kinyerése (PDF-nél az oldalakat \f választja el)
+  async function tudKinyer(tipus, bajtok) {
+    if (tipus === 'pdf') {
+      const { pdf } = await tudPdfNyit(bajtok);
+      const oldalak = [];
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const t = await (await pdf.getPage(i)).getTextContent();
+        oldalak.push(t.items.map(x => x.str + (x.hasEOL ? '\n' : '')).join(''));
+      }
+      pdf.destroy();
+      return { szoveg: oldalak.join('\f'), oldalak: oldalak.length };
+    }
+    if (tipus === 'word') return { szoveg: (await (await tudScript('mammoth.js', 'mammoth')).extractRawText({ arrayBuffer: tudPuffer(bajtok) })).value };
+    if (tipus === 'excel') {
+      const { X, konyv } = await tudExcelNyit(bajtok);
+      return { szoveg: konyv.SheetNames.map(n => n + '\n' + X.utils.sheet_to_csv(konyv.Sheets[n], { FS: ' ', blankrows: false })).join('\n\n') };
+    }
+    return { szoveg: '' };
+  }
+
+  // ── LISTA ──
+  window.OLDALAK.tudastar = (elem) => {
+    if (!tud) {
+      elem.innerHTML = `<div class="oldal-fej"><h1 class="oldal-cim">📚 Tudástár</h1></div>
+        <div class="kartya ures"><div class="ures-ikon">${tudHiba ? '⚠️' : '⏳'}</div>${tudHiba ? `Nem sikerült betölteni (${esc(tudHiba)}).<br><br><button class="gomb gomb-zold" onclick="tudUjra()">Próbáld újra</button>` : 'Betöltés…'}</div>`;
+      if (!tudHiba && adatBetoltve) tudBetolt().then(() => { if (aktivOldal === 'tudastar') oldalRajzol(); });
+      return;
+    }
+    const mind = Object.values(tud.elemek);
+    const ossz = mind.reduce((s, e) => s + (e.meret || 0), 0);
+    elem.innerHTML = `
+      <div class="oldal-fej">
+        <h1 class="oldal-cim">📚 Tudástár</h1>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="gomb gomb-masodlagos" onclick="tudKategoriaModal()" title="Kategóriák">⚙️</button>
+          <button class="gomb gomb-masodlagos" onclick="tudIrasModal()">✏️ Megírom</button>
+          <button class="gomb gomb-zold" onclick="document.getElementById('tud-fajlok').click()">📎 Feltöltés</button>
+        </div>
+      </div>
+      <input type="file" id="tud-fajlok" multiple hidden accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.jpg,.jpeg,.png,.webp" onchange="tudFajlValasztva(this)">
+      <div class="fulek">
+        <button class="ful ${!tudKat ? 'aktiv' : ''}" onclick="tudKatValt('')">Összes <span class="tag tag-szurke">${mind.length}</span></button>
+        ${tud.kategoriak.map((k, i) => `<button class="ful ${tudKat === k ? 'aktiv' : ''}" onclick="tudKatValt(${i})">${esc(k)} <span class="tag tag-szurke">${mind.filter(e => e.kategoria === k).length}</span></button>`).join('')}
+      </div>
+      ${mind.length ? `<input class="kereso" id="tud-kereso" type="search" placeholder="🔍 Keresés a címekben és a dokumentumok szövegében…" value="${esc(tudKeres)}" oninput="tudKeresBe(this.value)">` : ''}
+      <div id="tud-lista"></div>
+      ${mind.length ? `<div class="elem-info" style="text-align:center">${mind.length} anyag · ${tudMeret(ossz)}</div>` : ''}`;
+    tudListaRajzol();
+  };
+  window.tudUjra = () => { tudHiba = ''; oldalRajzol(); };
+  window.tudKatValt = (i) => { tudKat = i === '' ? '' : tud.kategoriak[i]; oldalRajzol(); };
+  let tudIdozito = null;
+  window.tudKeresBe = (s) => { tudKeres = s; clearTimeout(tudIdozito); tudIdozito = setTimeout(tudListaRajzol, 200); };
+
+  // Kiemelés ékezet-függetlenül; szélesebb szövegből a találat körüli részt mutatja
+  function tudJelol(szoveg, szavak) {
+    const nyers = String(szoveg || '').normalize('NFC'), n = tudNorma(nyers);
+    const jel = [];
+    szavak.forEach(sz => { for (let i = n.indexOf(sz); i >= 0; i = n.indexOf(sz, i + sz.length)) jel.push([i, i + sz.length]); });
+    jel.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+    let ki = '', hol = 0;
+    jel.forEach(([a, b]) => { if (a < hol) return; ki += esc(nyers.slice(hol, a)) + '<mark>' + esc(nyers.slice(a, b)) + '</mark>'; hol = b; });
+    return ki + esc(nyers.slice(hol));
+  }
+  // PDF: azok az oldalak, ahol a szavak előfordulnak (ha van olyan, ahol mind, akkor csak azok)
+  function tudOldalak(t, szavak) {
+    if (!szavak.length) return [];
+    const o = t.norma.split('\f').map((s, i) => [i + 1, szavak.filter(x => s.includes(x)).length]).filter(x => x[1]);
+    const legtobb = Math.max(0, ...o.map(x => x[1]));
+    return o.filter(x => x[1] === legtobb).map(x => x[0]);
+  }
+
+  let tudKor = 0;
+  async function tudListaRajzol() {
+    const lista = document.getElementById('tud-lista');
+    if (!lista || !tud) return;
+    const kor = ++tudKor;
+    const szavak = tudSzavak(tudKeres);
+    // Keresésnél minden kategóriában keres, hogy semmi ne maradjon ki
+    let elemek = Object.values(tud.elemek).filter(e => szavak.length || !tudKat || e.kategoria === tudKat)
+      .sort((a, b) => (b.kituzve ? 1 : 0) - (a.kituzve ? 1 : 0) || a.cim.localeCompare(b.cim, 'hu'));
+    const reszlet = {};
+    let hibas = 0;
+    if (szavak.length) {
+      if (elemek.some(e => e.szoveg_id && !tudSzovegek.has(e.szoveg_id))) lista.innerHTML = '<div class="kartya ures">⏳ Keresés a dokumentumokban…</div>';
+      const szovegek = await Promise.all(elemek.map(e => tudSzoveg(e).catch(() => { hibas++; return { nyers: '', norma: '' }; })));
+      if (kor !== tudKor || !document.body.contains(lista)) return;
+      const cimben = new Set();
+      elemek = elemek.filter((e, i) => {
+        const cim = tudNorma([e.cim, e.fajlnev, e.kategoria].join(' ').normalize('NFC')), t = szovegek[i];
+        if (!szavak.every(s => cim.includes(s) || t.norma.includes(s))) return false;
+        if (szavak.every(s => cim.includes(s))) cimben.add(e.id);
+        const elso = e.tipus === 'pdf' ? tudOldalak(t, szavak)[0] : 0;
+        const kezd = elso ? t.norma.split('\f').slice(0, elso - 1).reduce((s, x) => s + x.length + 1, 0) : 0;
+        const hol = Math.min(...szavak.map(s => t.norma.indexOf(s, kezd)).filter(x => x >= 0));
+        if (isFinite(hol)) {
+          const a = Math.max(0, hol - 60), b = hol + 140;
+          reszlet[e.id] = (a ? '…' : '') + tudJelol(t.nyers.slice(a, b).replace(/\s/g, ' '), szavak) + (b < t.nyers.length ? '…' : '') + (elso ? ` <b>(${elso}. oldal)</b>` : '');
+        }
+        return true;
+      }).sort((a, b) => cimben.has(b.id) - cimben.has(a.id));
+    }
+    lista.innerHTML = (hibas ? `<div class="kartya">⚠️ ${hibas} anyag szövegét most nem sikerült elérni, azokban nem kerestem.</div>` : '') + (elemek.length ? elemek.map(e => {
+      const t = TUD_TIPUS[e.tipus] || TUD_TIPUS.egyeb;
+      return `
+      <div class="kartya tud-sor" id="elem-${e.id}" onclick="tudNyit('${e.id}')">
+        <span class="tud-ikon">${t.ikon}</span>
+        <div style="flex:1;min-width:0">
+          <div class="elem-nev">${e.kituzve ? '📌 ' : ''}${tudJelol(e.cim, szavak)}</div>
+          <div class="elem-info">${esc(e.kategoria)} · ${t.nev}${e.oldalak ? ` · ${e.oldalak} oldal` : ''} · ${datumFmt(e.modositva || e.letrehozva)}</div>
+          ${reszlet[e.id] ? `<div class="tud-reszlet">${reszlet[e.id]}</div>` : ''}
+          ${!e.szoveg_id ? '<div class="elem-info">🔎 Csak a címére lehet keresni</div>' : ''}
+        </div>
+        <button class="gomb gomb-masodlagos gomb-kis" title="Szerkesztés" onclick="event.stopPropagation();tudSzerkModal('${e.id}')">✏️</button>
+      </div>`;
+    }).join('') : `<div class="kartya ures"><div class="ures-ikon">📚</div>${szavak.length ? 'Nincs találat.' : Object.keys(tud.elemek).length ? 'Ebben a kategóriában még nincs anyag.' : 'Még üres. Tölts fel egy szabályzatot (PDF, Word, Excel), vagy írd meg itt helyben.'}</div>`);
+  }
+
+  // ── FELTÖLTÉS ──
+  const tudKatValaszto = (id, akt) => `<select id="${id}">${tud.kategoriak.map(k => `<option ${k === akt ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select>`;
+  let tudValasztott = [];
+  window.tudFajlValasztva = (inp) => {
+    const mind = [...inp.files];
+    inp.value = '';
+    const nagy = mind.filter(f => f.size > TUD_MAX_FAJL), ures = mind.filter(f => !f.size);
+    tudValasztott = mind.filter(f => f.size && f.size <= TUD_MAX_FAJL);
+    if (nagy.length || ures.length) ertesit(`❌ Kimaradt: ${[...nagy, ...ures].map(f => f.name).join(', ')} (${nagy.length ? '20 MB felett' : 'üres fájl'})`, true);
+    if (!tudValasztott.length) return;
+    modalNyit('📎 Feltöltés', `
+      ${mezo('Kategória', tudKatValaszto('tud-kat', tudKat))}
+      ${tudValasztott.map((f, i) => mezo(`${TUD_TIPUS[tudTipus(f.name)].ikon} ${esc(f.name)} <span style="font-weight:400">(${tudMeret(f.size)})</span>`, input('tud-cim-' + i, f.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), 'placeholder="Cím"'))).join('')}
+      ${tudValasztott.some(f => /\.doc$/i.test(f.name)) ? '<div class="elem-info">ℹ️ A régi .doc fájlt az app csak tárolni és letölteni tudja. Ha Wordben .docx-ként mented el, meg is nyitja, és keresni is lehet benne.</div>' : ''}
+      <div class="elem-info" id="tud-haladas"></div>
+    `, `<button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" id="tud-feltolt" onclick="tudFeltolt()">📎 Feltöltés</button>`);
+  };
+
+  // Egy fájl mentése; visszaadja az adatlap fájlhoz tartozó mezőit
+  async function tudFajlMent(f, jelez) {
+    const bajtok = new Uint8Array(await f.arrayBuffer());
+    const tipus = tudTipus(f.name);
+    jelez('szöveg olvasása…');
+    let k = { szoveg: '' };
+    try { k = await tudKinyer(tipus, bajtok); } catch (e) { console.warn('Szövegkinyerés nem ment:', f.name, e); }
+    const c = await tudCsomagMent(bajtok, (a) => jelez(`mentés ${Math.round(a * 100)}%`));
+    let sz;
+    try { sz = await tudSzovegMent(k.szoveg.replace(/\f/g, '').trim() ? k.szoveg : ''); }
+    catch (e) { tudCsomagTorol(c.id, c.darab); throw e; }
+    return { tipus, fajlnev: f.name, meret: f.size, fajl_id: c.id, fajl_darab: c.darab, oldalak: k.oldalak || 0, ...sz };
+  }
+  const tudEldob = (m) => { tudCsomagTorol(m.fajl_id, m.fajl_darab); tudCsomagTorol(m.szoveg_id, m.szoveg_darab); tudSzovegek.delete(m.szoveg_id); };
+
+  window.tudFeltolt = async () => {
+    if (tudFeltoltes) return;
+    const kategoria = ertek('tud-kat');
+    const cimek = tudValasztott.map((f, i) => ertek('tud-cim-' + i));
+    if (cimek.some(c => !c)) return ertesit('❌ Mindegyiknek adj címet!', true);
+    const sor = tudValasztott;
+    tudFeltoltes = true;
+    document.getElementById('tud-feltolt').disabled = true;
+    let kesz = 0;
+    const baj = [];
+    for (let i = 0; i < sor.length; i++) {
+      const jelez = (s) => { const el = document.getElementById('tud-haladas'); if (el) el.textContent = `⏳ ${i + 1}/${sor.length} · ${sor[i].name}: ${s}`; };
+      let m = null;
+      try {
+        m = await tudFajlMent(sor[i], jelez);
+        await tudElemMent({ id: uid(), cim: cimek[i], kategoria, kituzve: false, letrehozva: maiDatum(), modositva: '', ...m });
+        kesz++;
+      } catch (e) { console.error('Feltöltés:', e); if (m && e.code) tudEldob(m); baj.push(`${sor[i].name} (${e.code || e.message})`); }
+    }
+    tudFeltoltes = false;
+    if (document.getElementById('tud-haladas')) modalZar();   // közben megnyitott másik ablakot nem zárunk be
+    if (aktivOldal === 'tudastar') oldalRajzol();
+    if (baj.length) alert('⚠️ Nem sikerült feltölteni:\n' + baj.join('\n'));
+    else ertesit(kesz === 1 ? '✅ Feltöltve' : `✅ ${kesz} anyag feltöltve`);
+  };
+  window.addEventListener('beforeunload', (e) => { if (tudFeltoltes) e.preventDefault(); });
+
+  // ── SAJÁT SZÖVEG ──
+  window.tudIrasModal = async (id) => {
+    const e = tud.elemek[id] || {};
+    let szoveg = '';
+    if (id) try { szoveg = (await tudSzoveg(e)).nyers; } catch (h) { return ertesit('⚠️ Nem sikerült megnyitni: ' + (h.code || h.message), true); }
+    modalNyit(id ? 'Szöveg szerkesztése' : '✏️ Új szabályzat / irányelv', `
+      ${mezo('Cím *', input('tud-cim', e.cim, 'placeholder="Pl. Sövénynyírás menete"'))}
+      ${mezo('Kategória', tudKatValaszto('tud-kat', e.kategoria || tudKat))}
+      ${mezo('Szöveg *', `<textarea id="tud-szoveg" rows="14">${esc(szoveg)}</textarea>`)}
+      <label class="jelolo"><input type="checkbox" id="tud-kituz" ${e.kituzve ? 'checked' : ''}> 📌 Kitűzés (mindig felül legyen)</label>
+    `, `${id ? `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="tudTorol('${id}')">🗑️ Törlés</button>` : ''}
+        <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" id="tud-ment" onclick="tudIrasMent('${id || ''}')">💾 Mentés</button>`);
+    document.querySelector('.modal')?.classList.add('modal-szeles');
+  };
+  window.tudIrasMent = async (id) => {
+    const cim = ertek('tud-cim'), szoveg = document.getElementById('tud-szoveg').value.trim();
+    if (!cim || !szoveg) return ertesit('❌ A cím és a szöveg is kell!', true);
+    const regi = tud.elemek[id];
+    const fej = { cim, kategoria: ertek('tud-kat'), kituzve: pipa('tud-kituz') };
+    await tudMentes(async () => {
+      const sz = await tudSzovegMent(szoveg);
+      try {
+        await tudElemMent({ id: id || uid(), tipus: 'szoveg', fajlnev: '', fajl_id: '', fajl_darab: 0, oldalak: 0, meret: bajt(szoveg), letrehozva: regi?.letrehozva || maiDatum(), modositva: regi ? maiDatum() : '', ...fej, ...sz });
+      } catch (e) { if (e.code) tudEldob(sz); throw e; }
+      if (regi) tudEldob(regi);
+    });
+  };
+  // Közös mentés-keret: gomb letiltása, hibaüzenet (hibánál az ablak nyitva marad, nem vész el, amit írtál)
+  async function tudMentes(munka, uzenet = '✅ Mentve') {
+    if (tudFeltoltes) return;
+    const gomb = document.getElementById('tud-ment');
+    tudFeltoltes = true;
+    if (gomb) gomb.disabled = true;
+    try {
+      await munka();
+      modalZar();
+      if (aktivOldal === 'tudastar') oldalRajzol();
+      ertesit(uzenet);
+    } catch (e) {
+      console.error('Tudástár mentés:', e);
+      ertesit('⚠️ Nem sikerült: ' + (e.code || e.message), true);
+      if (gomb) gomb.disabled = false;
+    }
+    tudFeltoltes = false;
+  }
+
+  // ── ADATLAP (cím, kategória, új verzió, törlés) ──
+  window.tudSzerkModal = (id) => {
+    const e = tud.elemek[id];
+    if (e.tipus === 'szoveg') return tudIrasModal(id);
+    modalNyit('Adatlap', `
+      ${mezo('Cím *', input('tud-cim', e.cim))}
+      ${mezo('Kategória', tudKatValaszto('tud-kat', e.kategoria))}
+      ${mezo('🔁 Új verzió (ha frissült a szabályzat)', `<input type="file" id="tud-uj" accept=".pdf,.doc,.docx,.xls,.xlsx,.xlsm,.jpg,.jpeg,.png,.webp">`)}
+      <div class="elem-info">Most: ${esc(e.fajlnev)} · ${tudMeret(e.meret)}. Ha új fájlt választasz, a mostani törlődik.</div>
+      <label class="jelolo" style="margin-top:10px"><input type="checkbox" id="tud-kituz" ${e.kituzve ? 'checked' : ''}> 📌 Kitűzés (mindig felül legyen)</label>
+      <div class="elem-info" id="tud-haladas"></div>
+    `, `<button class="gomb gomb-veszelyes" style="margin-right:auto" onclick="tudTorol('${id}')">🗑️ Törlés</button>
+        <button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" id="tud-ment" onclick="tudSzerkMent('${id}')">💾 Mentés</button>`);
+  };
+  window.tudSzerkMent = async (id) => {
+    const regi = tud.elemek[id], cim = ertek('tud-cim'), f = document.getElementById('tud-uj').files[0];
+    if (!cim) return ertesit('❌ A cím kötelező!', true);
+    if (f && (f.size > TUD_MAX_FAJL || !f.size)) return ertesit('❌ A fájl üres vagy 20 MB felett van!', true);
+    const fej = { cim, kategoria: ertek('tud-kat'), kituzve: pipa('tud-kituz') };
+    await tudMentes(async () => {
+      if (!f) return tudElemMent({ ...regi, ...fej });
+      const m = await tudFajlMent(f, (s) => { const el = document.getElementById('tud-haladas'); if (el) el.textContent = '⏳ ' + s; });
+      try { await tudElemMent({ ...regi, ...fej, ...m, modositva: maiDatum() }); } catch (e) { if (e.code) tudEldob(m); throw e; }
+      tudEldob(regi);
+    });
+  };
+  window.tudTorol = async (id) => {
+    const e = tud.elemek[id];
+    if (!confirm(`Biztosan törlöd? „${e.cim}”\nEzt nem lehet visszavonni.`)) return;
+    await tudMentes(async () => {
+      await tudIdokorlat(setDoc(TUD_DOC, { elemek: { [id]: deleteField() } }, { merge: true }));
+      delete tud.elemek[id];
+      tudEldob(e);
+    }, '🗑️ Törölve');
+  };
+
+  // ── KATEGÓRIÁK ──
+  let tudKatSzerk = [];
+  const tudKatRajzol = () => {
+    document.getElementById('tud-katok').innerHTML = tudKatSzerk.map((k, i) => `
+      <div class="tetel-szerk">
+        <input value="${esc(k.nev)}" placeholder="Kategória neve" oninput="tudKatIr(${i}, this.value)">
+        <button type="button" class="gomb gomb-veszelyes gomb-kis" onclick="tudKatTorol(${i})">🗑️</button>
+      </div>`).join('');
+  };
+  window.tudKatIr = (i, s) => { tudKatSzerk[i].nev = s; };
+  window.tudKatTorol = (i) => { tudKatSzerk.splice(i, 1); tudKatRajzol(); };
+  window.tudKatUj = () => { tudKatSzerk.push({ nev: '', eredeti: '' }); tudKatRajzol(); [...document.querySelectorAll('#tud-katok input')].pop()?.focus(); };
+  window.tudKategoriaModal = () => {
+    tudKatSzerk = tud.kategoriak.map(k => ({ nev: k, eredeti: k }));
+    modalNyit('⚙️ Tudástár kategóriák', `
+      <div id="tud-katok"></div>
+      <button type="button" class="gomb gomb-masodlagos gomb-kis" onclick="tudKatUj()">＋ Új kategória</button>
+      <div class="elem-info" style="margin-top:12px">Ha átnevezel egyet, az anyagai vele mennek. Ha törölsz egyet, az anyagai az első kategóriába kerülnek.</div>
+    `, `<button class="gomb gomb-masodlagos" onclick="modalZar()">Mégsem</button>
+        <button class="gomb gomb-zold" id="tud-ment" onclick="tudKatMent()">💾 Mentés</button>`);
+    tudKatRajzol();
+  };
+  window.tudKatMent = async () => {
+    const uj = tudKatSzerk.map(k => ({ ...k, nev: k.nev.trim() })).filter(k => k.nev);
+    const nevek = uj.map(k => k.nev);
+    if (!nevek.length) return ertesit('❌ Legalább egy kategória kell!', true);
+    if (new Set(nevek).size !== nevek.length) return ertesit('❌ Két kategória neve egyezik!', true);
+    await tudMentes(async () => {
+      const valtozik = {};
+      Object.values(tud.elemek).forEach(e => {
+        const cel = uj.find(k => k.eredeti === e.kategoria)?.nev || nevek[0];
+        if (cel !== e.kategoria) valtozik[e.id] = { kategoria: cel };
+      });
+      await tudIdokorlat(setDoc(TUD_DOC, { kategoriak: nevek, ...(Object.keys(valtozik).length ? { elemek: valtozik } : {}) }, { merge: true }));
+      Object.entries(valtozik).forEach(([id, v]) => Object.assign(tud.elemek[id], v));
+      tud.kategoriak = nevek;
+      if (!nevek.includes(tudKat)) tudKat = '';
+    }, '✅ Kategóriák mentve');
+  };
+
+  // ── NÉZŐ (teljes képernyő) ──
+  let nezo = null;   // { e, bajtok, szoveg, szavak, talalatok, akt, nagyitas, pdf, figyelo }
+  window.tudNyit = async (id) => {
+    const e = tud.elemek[id];
+    if (!e || nezo) return;
+    const n = nezo = { e, szavak: tudSzavak(tudKeres), talalatok: [], akt: -1, nagyitas: 1 };
+    const d = document.createElement('div');
+    d.className = 'nezo'; d.id = 'nezo';
+    d.innerHTML = `
+      <div class="nezo-fej">
+        <button class="gomb gomb-masodlagos gomb-kis" onclick="tudNezoZar()" title="Vissza">‹ Vissza</button>
+        <div class="nezo-cim">${esc(e.cim)}</div>
+        <button class="gomb gomb-masodlagos gomb-kis" id="nezo-letolt" onclick="tudLetolt()" title="Letöltés" disabled>⬇️</button>
+        <button class="gomb gomb-zold gomb-kis" id="nezo-kuld" onclick="tudKuld()" disabled>📤 Küldés</button>
+      </div>
+      <div class="nezo-sav">
+        <input class="kereso" id="nezo-kereso" type="search" placeholder="🔍 Keresés ebben…" value="${esc(tudKeres)}" oninput="tudNezoKeres(this.value)" ${e.szoveg_id ? '' : 'hidden'}>
+        <span id="nezo-talalat"></span>
+        <span style="margin-left:auto;display:${e.tipus === 'egyeb' ? 'none' : 'flex'};gap:6px">
+          <button class="gomb gomb-masodlagos gomb-kis" onclick="tudNagyit(-1)" title="Kisebb">－</button>
+          <button class="gomb gomb-masodlagos gomb-kis" onclick="tudNagyit(1)" title="Nagyobb">＋</button>
+        </span>
+      </div>
+      <div class="nezo-test" id="nezo-test"><div class="ures">⏳ Megnyitás…</div></div>`;
+    document.body.appendChild(d);
+    document.body.style.overflow = 'hidden';
+    history.pushState({ nezo: 1 }, '');   // a telefon Vissza gombja is bezárja
+    const test = document.getElementById('nezo-test');
+    try {
+      [n.bajtok, n.szoveg] = await Promise.all([e.fajl_id ? tudCsomagOlvas(e.fajl_id, e.fajl_darab) : null, tudSzoveg(e)]);
+      if (nezo !== n) return;
+      document.getElementById('nezo-letolt').disabled = document.getElementById('nezo-kuld').disabled = false;
+      await tudKirajzol(n, test);
+      if (nezo === n) tudTalalatok(n);
+    } catch (h) {
+      console.error('Megnyitás:', h);
+      if (nezo !== n) return;
+      test.innerHTML = `<div class="kartya ures"><div class="ures-ikon">⚠️</div>${h.name === 'PasswordException' ? 'Ez a PDF jelszóval védett, az app nem tudja megmutatni.' : `Nem sikerült megjeleníteni (${esc(h.code || h.message)}).`}${n.bajtok ? '<br>Letölteni és elküldeni ettől még tudod.' : ''}</div>`;
+    }
+  };
+  function tudNezoTakarit() {
+    if (!nezo) return;
+    nezo.figyelo?.disconnect();
+    nezo.pdf?.destroy();
+    if (nezo.url) URL.revokeObjectURL(nezo.url);
+    nezo = null;
+    document.getElementById('nezo')?.remove();
+    document.body.style.overflow = '';
+  }
+  window.tudNezoZar = () => history.back();
+  window.addEventListener('popstate', tudNezoTakarit);
+
+  // Word/Excel HTML megtisztítása: csak ártalmatlan elemek maradnak
+  function tudTisztit(html) {
+    const d = new DOMParser().parseFromString(html, 'text/html');
+    d.querySelectorAll('script,style,iframe,object,embed,link,meta,form,svg,math,base,template').forEach(x => x.remove());
+    d.body.querySelectorAll('*').forEach(x => [...x.attributes].forEach(a => {
+      const jo = ['colspan', 'rowspan'].includes(a.name) || (a.name === 'src' && x.tagName === 'IMG' && /^data:image\//i.test(a.value)) || (a.name === 'href' && /^(https?:|mailto:|tel:)/i.test(a.value));
+      if (!jo) x.removeAttribute(a.name); else if (a.name === 'href') { x.target = '_blank'; x.rel = 'noopener'; }
+    }));
+    return d.body.innerHTML;
+  }
+
+  async function tudKirajzol(n, test) {
+    const t = n.e.tipus;
+    if (t === 'pdf') return tudPdfRajzol(n, test);
+    let html = '';
+    if (t === 'szoveg') html = `<div class="nezo-lap" style="white-space:pre-wrap">${esc(n.szoveg.nyers)}</div>`;
+    else if (t === 'word') html = `<div class="nezo-lap">${tudTisztit((await (await tudScript('mammoth.js', 'mammoth')).convertToHtml({ arrayBuffer: tudPuffer(n.bajtok) })).value)}</div>`;
+    else if (t === 'excel') {
+      const { X, konyv } = await tudExcelNyit(n.bajtok);
+      html = konyv.SheetNames.map(nev => `<div class="nezo-lap nezo-tabla"><h3>${esc(nev)}</h3>${konyv.Sheets[nev]['!ref'] ? tudTisztit(X.utils.sheet_to_html(konyv.Sheets[nev], { header: '', footer: '' })) : '<i>Üres munkalap</i>'}</div>`).join('');
+    } else if (t === 'kep') { n.url = URL.createObjectURL(new Blob([n.bajtok], { type: tudMime(n.e.fajlnev) })); html = `<img class="nezo-kep" src="${n.url}" alt="${esc(n.e.cim)}">`; }
+    else html = `<div class="kartya ures"><div class="ures-ikon">📄</div>${esc(n.e.fajlnev)}<br>Ezt a fajtát az app nem tudja megmutatni, de letöltheted vagy elküldheted.</div>`;
+    if (nezo === n) { test.innerHTML = html; tudNagyitAllit(n); }
+  }
+
+  async function tudPdfRajzol(n, test) {
+    const { p, pdf } = await tudPdfNyit(n.bajtok);
+    if (nezo !== n) return pdf.destroy();
+    n.pdf = pdf; n.p = p;
+    const v = (await pdf.getPage(1)).getViewport({ scale: 1 });
+    if (nezo !== n) return;
+    test.innerHTML = Array.from({ length: pdf.numPages }, (_, i) => `<div class="nezo-oldal" data-o="${i + 1}" style="aspect-ratio:${v.width}/${v.height}"></div>`).join('');
+    tudNagyitAllit(n);
+    // Csak a képernyőn lévő (és közeli) oldalak rajzolódnak ki
+    n.figyelo = new IntersectionObserver((be) => be.forEach(b => {
+      b.target.lathato = b.isIntersecting;
+      if (b.isIntersecting) tudPdfOldal(n, b.target); else { b.target.innerHTML = ''; b.target.kesz = ''; }
+    }), { root: test, rootMargin: '600px 0px' });
+    test.querySelectorAll('.nezo-oldal').forEach(o => n.figyelo.observe(o));
+  }
+  async function tudPdfOldal(n, hely) {
+    const kulcs = n.nagyitas + '|' + n.szavak.join(' ');
+    if (hely.kesz === kulcs) return;
+    hely.kesz = kulcs;
+    try {
+      const lap = await n.pdf.getPage(Number(hely.dataset.o));
+      const alap = lap.getViewport({ scale: 1 });
+      hely.style.aspectRatio = `${alap.width}/${alap.height}`;
+      const v = lap.getViewport({ scale: Math.min(hely.clientWidth * Math.min(window.devicePixelRatio || 1, 2), 3000) / alap.width });
+      const c = document.createElement('canvas');
+      c.width = Math.round(v.width); c.height = Math.round(v.height);
+      const x = c.getContext('2d');
+      await lap.render({ canvasContext: x, viewport: v }).promise;
+      if (n.szavak.length) {
+        x.fillStyle = 'rgba(255, 214, 0, 0.4)';
+        (await lap.getTextContent()).items.forEach(i => {
+          const s = tudNorma((i.str || '').normalize('NFC'));
+          if (!s) return;
+          const m = n.p.Util.transform(v.transform, i.transform), mag = Math.hypot(m[2], m[3]), sz = i.width * v.scale;
+          n.szavak.forEach(w => { for (let h = s.indexOf(w); h >= 0; h = s.indexOf(w, h + w.length)) x.fillRect(m[4] + sz * h / s.length, m[5] - mag * 0.85, sz * w.length / s.length, mag * 1.1); });
+        });
+      }
+      if (nezo === n && hely.kesz === kulcs) hely.replaceChildren(c);
+    } catch (e) { if (nezo === n) { console.error('PDF oldal:', e); hely.kesz = ''; } }
+  }
+
+  // ── Keresés a megnyitott anyagban ──
+  function tudTalalatok(n) {
+    const test = document.getElementById('nezo-test');
+    if (n.pdf) {
+      n.talalatok = tudOldalak(n.szoveg, n.szavak).map(o => test.querySelector(`[data-o="${o}"]`)).filter(Boolean);
+      test.querySelectorAll('.nezo-oldal').forEach(o => { if (o.lathato) tudPdfOldal(n, o); });
+    } else if (n.e.szoveg_id) {
+      test.querySelectorAll('mark').forEach(m => m.replaceWith(m.textContent));
+      test.normalize();
+      if (n.szavak.length) {
+        const jaro = document.createTreeWalker(test, NodeFilter.SHOW_TEXT), csp = [];
+        while (jaro.nextNode()) csp.push(jaro.currentNode);
+        csp.forEach(cs => {
+          const h = tudJelol(cs.data, n.szavak);
+          if (h.includes('<mark>')) { const s = document.createElement('template'); s.innerHTML = h; cs.replaceWith(s.content); }
+        });
+      }
+      n.talalatok = [...test.querySelectorAll('mark')];
+    }
+    n.akt = -1;
+    if (n.talalatok.length) tudUgras(1); else tudTalalatKi(n);
+  }
+  function tudTalalatKi(n) {
+    const db = n.talalatok.length;
+    document.getElementById('nezo-talalat').innerHTML = !n.szavak.length || !n.e.szoveg_id ? '' : !db ? '<span class="elem-info">Nincs találat</span>' : `
+      <button class="gomb gomb-masodlagos gomb-kis" onclick="tudUgras(-1)" title="Előző">▲</button>
+      <button class="gomb gomb-masodlagos gomb-kis" onclick="tudUgras(1)" title="Következő">▼</button>
+      <span class="elem-info">${n.pdf ? `${n.talalatok[n.akt].dataset.o}. oldal · ` : ''}${n.akt + 1}/${db}</span>`;
+  }
+  window.tudUgras = (irany) => {
+    const n = nezo, db = n?.talalatok.length;
+    if (!db) return;
+    n.talalatok[n.akt]?.classList.remove('nezo-akt');
+    n.akt = (n.akt + irany + db) % db;
+    const el = n.talalatok[n.akt];
+    if (!n.pdf) el.classList.add('nezo-akt');
+    el.scrollIntoView({ block: n.pdf ? 'start' : 'center' });
+    tudTalalatKi(n);
+  };
+  let nezoIdozito = null;
+  window.tudNezoKeres = (s) => { clearTimeout(nezoIdozito); const n = nezo; nezoIdozito = setTimeout(() => { if (nezo === n && n?.szoveg) { n.szavak = tudSzavak(s); tudTalalatok(n); } }, 300); };
+
+  function tudNagyitAllit(n) {
+    const test = document.getElementById('nezo-test');
+    test.style.setProperty('--nagyitas', n.nagyitas);
+    if (n.pdf) test.querySelectorAll('.nezo-oldal').forEach(o => { if (o.lathato) tudPdfOldal(n, o); });
+  }
+  window.tudNagyit = (irany) => {
+    const n = nezo, test = document.getElementById('nezo-test');
+    if (!n) return;
+    const arany = test.scrollTop / Math.max(1, test.scrollHeight);
+    n.nagyitas = Math.min(3, Math.max(0.75, n.nagyitas + irany * 0.25));
+    tudNagyitAllit(n);
+    test.scrollTop = arany * test.scrollHeight;
+  };
+
+  // ── Letöltés / küldés ──
+  const tudFajl = (n) => n.bajtok ? new File([n.bajtok], n.e.fajlnev, { type: tudMime(n.e.fajlnev) }) : new File([n.szoveg.nyers], n.e.cim.replace(/[\\/:*?"<>|]/g, '-') + '.txt', { type: 'text/plain' });
+  window.tudLetolt = () => {
+    if (!nezo) return;
+    const f = tudFajl(nezo), url = URL.createObjectURL(f), a = document.createElement('a');
+    a.href = url; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    ertesit('⬇️ Letöltve: ' + f.name);
+  };
+  window.tudKuld = async () => {
+    const n = nezo;
+    if (!n) return;
+    const mit = n.bajtok ? { files: [tudFajl(n)], title: n.e.cim } : { title: n.e.cim, text: n.e.cim + '\n\n' + n.szoveg.nyers };
+    try {
+      if (navigator.canShare?.(mit)) return await navigator.share(mit);
+    } catch (e) { if (e.name === 'AbortError') return; console.warn('Megosztás:', e); }
+    // A böngésző nem minden fájltípust enged közvetlenül megosztani (pl. Word, Excel)
+    tudLetolt();
+    ertesit('⬇️ Ezt közvetlenül nem lehet küldeni, letöltöttem. A Letöltések mappából csatolhatod.');
+  };
+
+  // ════════════════════════════════════════════
   //  💰 PÉNZÜGYEK – nálam lévő pénz (6. blokk)
   // ════════════════════════════════════════════
   const ft = (n) => Math.round(Number(n) || 0).toLocaleString('hu-HU') + ' Ft';
@@ -2955,6 +3608,8 @@
       adat = uresAdat();
       adatBetoltve = false;
       mentettJson = {}; meretek = {};
+      tudNezoTakarit();
+      tud = null; tudHiba = ''; tudKat = ''; tudKeres = ''; tudSzovegek.clear(); tudTarUrit();   // kilépéskor semmi ne maradjon az eszközön
       document.getElementById('app').classList.add('rejtett');
       document.getElementById('belepes').classList.remove('rejtett');
       document.getElementById('belepes-jelszo').value = '';
