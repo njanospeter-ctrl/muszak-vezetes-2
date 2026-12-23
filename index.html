@@ -3546,25 +3546,26 @@
   // ════════════════════════════════════════════
   const ZA_ESEDEKES_NAP = 100;
   const ZA_PISZKOZAT = 'mv2-zold-piszkozat';
+  // A témakörök és szempontok szó szerint a céges Word-sablonból (ket_kertesz_zold_audit_sablon.docx) valók.
   // biztonsag: ezek 1–2 pontnál automatikusan A prioritást és piros jelzést kapnak
   const ZA_SABLON = [
-    { nev: 'Öntözés', ikon: '💧', suly: 18, pontok: ['Vezérlő, szenzorok', 'Zónák, nyomás, egyenletesség', 'Szivárgás, szórófejek', 'Túlöntözés, burkolatra szórás'],
+    { nev: 'Öntözőrendszer állapota', ikon: '💧', suly: 18, pontok: ['Vezérlőegység, programozhatóság, szezonális beállítások', 'Zónák működése, nyomásviszonyok, egyenletes vízkijuttatás', 'Szivárgás, csőtörés, csöpögés, szórófejhibák', 'Lefolyás, túlöntözés, burkolatra/épületre szórás', 'Szenzorok, esőérzékelő, talajnedvesség-érzékelő, automatizáltság', 'A növényállományhoz illeszkedő zónázás'],
       l1: 'nem működik vagy folyik', l3: 'működik, de egyenetlen vagy pazarló', l5: 'hibátlan, évszakhoz állítva' },
-    { nev: 'Fű', ikon: '🌱', suly: 12, pontok: ['Sűrűség, kopasz foltok', 'Szín, vitalitás', 'Gyom, moha', 'Tömörödés, vízállás'],
+    { nev: 'Füves területek állapota', ikon: '🌱', suly: 12, pontok: ['Sűrűség, záródás, kopasz foltok aránya', 'Szín, általános vitalitás', 'Gyomosodás mértéke', 'Kaszálási minőség, szegélyek rendezettsége', 'Tömörödés, taposáskár, vízállás vagy kiszáradás jelei'],
       l1: 'nagy kopasz foltok, sok gyom', l3: 'foltos, de javítható', l5: 'sűrű, egyenletes, üde' },
-    { nev: 'Talajtakarók', ikon: '🍀', suly: 8, pontok: ['Záródás, hiányok', 'Vitalitás', 'Gyomosodás'],
+    { nev: 'Talajtakaró növények állapota', ikon: '🍀', suly: 8, pontok: ['Felületborítottság és záródás', 'Fajnak megfelelő fejlődés, vitalitás', 'Gyomosodás visszaszorító képesség', 'Hiányos, kipusztult foltok aránya'],
       l1: 'a fele hiányzik', l3: 'kisebb hiányok', l5: 'teljesen zárt' },
-    { nev: 'Évelők', ikon: '🌸', suly: 8, pontok: ['Egészség, vitalitás', 'Helyhez illő faj', 'Díszérték, hiányok'],
+    { nev: 'Évelő növények állapota', ikon: '🌸', suly: 8, pontok: ['Általános egészségi állapot', 'Faj- és helyalkalmasság', 'Virágzási / esztétikai érték, ápoltság', 'Visszavágás, ifjítás, tisztántartás minősége'],
       l1: 'pusztul vagy rossz helyen van', l3: 'vegyes, pótolni kell', l5: 'egészséges, mutatós' },
-    { nev: 'Cserjék', ikon: '🌿', suly: 10, pontok: ['Vitalitás', 'Forma, sűrűség', 'Helyhez illő telepítés'],
+    { nev: 'Cserjék állapota', ikon: '🌿', suly: 10, pontok: ['Növekedési erély, vitalitás', 'Koronaforma, habitus, sűrűség', 'Metszési minőség, időzítés, sebkezelés', 'Károsítók, betegségek, száradás jelei', 'Helyhez és funkcióhoz illeszkedő telepítés'],
       l1: 'száradó, felkopaszodott', l3: 'ifjításra szorul', l5: 'tömör, szép formájú' },
-    { nev: 'Fák', ikon: '🌳', suly: 14, pontok: ['Korona állapota', 'Törzs, gyökérnyak', 'Gyökérzóna, termőhely', 'Balesetveszély'], biztonsag: 3,
+    { nev: 'Fák állapota', ikon: '🌳', suly: 14, pontok: ['Korona állapota, lombveszteség, asszimmetria', 'Törzs, gyökérnyak, mechanikai sérülések', 'Általános életképesség, egészségi állapot', 'Termőhelyi megfelelőség, gyökérzóna állapota', 'Balesetveszély, száraz ág, statikai kockázat'], biztonsag: 4,
       l1: 'veszélyes vagy pusztuló', l3: 'száraz ágak, kisebb sérülések', l5: 'egészséges, stabil' },
-    { nev: 'Növény-egészség', ikon: '🐛', suly: 10, pontok: ['Kártevők', 'Betegségek', 'Fertőzött részek eltávolítása'],
-      l1: 'terjedő fertőzés', l3: 'néhány góc', l5: 'nincs látható tünet' },
-    { nev: 'Talaj, tápanyag', ikon: '🟤', suly: 10, pontok: ['Hiánytünetek', 'Talajszerkezet', 'Mulcs, szerves anyag'],
-      l1: 'sárguló növények, kemény, csupasz talaj', l3: 'helyenként gyenge', l5: 'laza, takart talaj, nincs tünet' },
-    { nev: 'Bútorok, berendezések', ikon: '🪑', suly: 10, pontok: ['Szerkezet, biztonság', 'Külső, tisztaság', 'Összhang a környezettel'], biztonsag: 0,
+    { nev: 'Növényvédelem minősége', ikon: '🐛', suly: 10, pontok: ['Rendszeres monitoring és korai felismerés', 'Szakszerű diagnózis', 'Célzott, indokolt beavatkozás', 'Megelőző szemlélet megléte', 'Dokumentáltság, visszakövethetőség'],
+      l1: 'nincs figyelés, terjedő fertőzés', l3: 'csak utólagos, eseti kezelés', l5: 'rendszeres, célzott, dokumentált' },
+    { nev: 'Tápanyag-utánpótlás minősége', ikon: '🟤', suly: 10, pontok: ['A növényállomány igényeihez igazított rendszer', 'Időzítés és dózis megfelelősége', 'Talajállapot, talajszerkezet figyelembevétele', 'Szervesanyag, mulcs, talajjavítás használata', 'Túl- vagy alultrágyázás jeleinek hiánya'],
+      l1: 'nincs rendszer, látható hiánytünetek', l3: 'eseti, nem az állományhoz igazított', l5: 'tervezett, a növényekhez és talajhoz igazított' },
+    { nev: 'Kerti bútorok / kültéri berendezések állapota', ikon: '🪑', suly: 10, pontok: ['Szerkezeti állapot', 'Esztétikai állapot', 'Tisztaság és ápoltság', 'Biztonság / balesetveszély', 'A környezettel való összhang'], biztonsag: 3,
       l1: 'törött vagy balesetveszélyes', l3: 'kopott, de használható', l5: 'ép és ápolt' }
   ];
   const ZA_KIHAGY = { nincs: 'Nincs a kertben', most: 'Most nem értékelhető' };
@@ -3901,7 +3902,7 @@
             x.p.javaslat || '–',
             x.p.kesz ? { text: `Kész\n${datumFmt(x.p.kesz)}`, color: '#1f7a53' } : x.veszely ? { text: 'Azonnal', bold: true, color: '#c62828' } : zaHatarido(a, x.p) ? datumFmt(zaHatarido(a, x.p)) : 'Tervezhető'
           ])
-        ] }, layout: racs, fontSize: 9 } : { text: 'Nincs javítandó pont.' },
+        ] }, layout: { ...racs, hLineWidth: (i) => i < 1 ? 0 : 0.5 }, fontSize: 9 } : { text: 'Nincs javítandó pont.' },
         ...(teendok.length ? [{ text: 'A = balesetveszély (azonnal) vagy sürgős (30 napon belül) · B = 90 napon belül · C = ráér, tervezhető', fontSize: 8.5, color: '#546e62', margin: [0, 5, 0, 0] }] : []),
         { unbreakable: true, stack: [cim('Részletes pontok'),
         { table: { dontBreakRows: true, widths: [130, '*'], body: a.temak.filter(t => zaAtlag(t) != null).map(t => [

@@ -114,7 +114,7 @@ athozva (ISO), notesz_alap_kesz (bool)
 
 ## 🌿 Zöld audit – részletek (függvények: `za…`)
 - Mást mér, mint a Kert audit: nem a munkát, hanem a kert ÁLLAPOTÁT; kb. negyedévente, egyelőre céges használatra, később ügyfélnek is mutatható
-- 9 témakör, 30 pont, súlyok összege 100 (`ZA_SABLON`; a Sablonok fülön nem szerkeszthető)
+- 9 témakör, 44 szempont, SZÓ SZERINT a céges Word-sablonból (János kérése: egyezzen az eredetivel, ne rövidítsd/írd át), súlyok összege 100 (`ZA_SABLON`; a Sablonok fülön nem szerkeszthető)
 - Pontszám: (témaátlag − 1) / 4 × súly, osztva az ÉRTÉKELT témakörök súlyával → csupa 1 = 0, csupa 5 = 100. „Nincs a kertben” / „Most nem értékelhető” kiesik. A „nincs” a következő auditra öröklődik
 - Összehasonlítás (előző, ill. ~1 évvel korábbi) csak a mindkét auditban értékelt témakörökön
 - 1–2 pontnál megállapítás + javaslat kell (hiány esetén kérdez); prioritás: 1→A (30 nap), 2→B (90 nap), 3→C ha van szöveg; a balesetveszély 1–2 ponton mindig A és „azonnal”
